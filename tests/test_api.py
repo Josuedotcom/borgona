@@ -1,0 +1,128 @@
+import importlib
+
+import pytest
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    db_file = tmp_path / "test_borgona.db"
+    monkeypatch.setenv("SQLITE_PATH", str(db_file))
+    monkeypatch.delenv("TURSO_DATABASE_URL", raising=False)
+    monkeypatch.delenv("TURSO_AUTH_TOKEN", raising=False)
+    monkeypatch.delenv("WEDDING_PIN", raising=False)
+
+    import app.config as cfg
+    import app.db as db_mod
+    import app.main as main_mod
+
+    importlib.reload(cfg)
+    importlib.reload(db_mod)
+    importlib.reload(main_mod)
+
+    return TestClient(main_mod.app)
+
+
+def test_seed_real_wedding_data(client):
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    assert r.json()["dbMode"] == "sqlite-local"
+
+    st = client.get("/api/state").json()
+    assert st["settings"]["couple"] == "Josué & Sara"
+    assert st["settings"]["date"] == "2027-03-19"
+    assert "Heliconias" in st["settings"]["venue"]
+    assert st["settings"]["estimatedGuests"] == 120
+    assert st["guests"] == []
+    assert st["expenses"] == []
+    assert st["payments"] == []
+    # Mesa Novios (2) + 12 mesas redondas (10) = 122 sillas
+    assert sum(t["capacity"] for t in st["tables"]) == 122
+
+
+def test_crud_flow(client):
+    # Create guest and assign to Mesa 1
+    g = client.post(
+        "/api/guests",
+        json={
+            "name": "Familia Ejemplo",
+            "partySize": 3,
+            "group": "Familia Novia",
+            "rsvp": "confirmado",
+            "diet": "Estándar",
+            "phone": "3001234567",
+            "notes": "Llegada temprana",
+            "tableId": "t1",
+        },
+    )
+    assert g.status_code == 200
+    gid = g.json()["id"]
+
+    # Create expense and payment
+    e = client.post(
+        "/api/expenses",
+        json={
+            "category": "Lugar",
+            "vendor": "Finca Heliconias",
+            "concept": "Separación fecha",
+            "estimated": 10000000,
+            "actual": 10000000,
+            "notes": "",
+        },
+    )
+    assert e.status_code == 200
+    eid = e.json()["id"]
+
+    p = client.post(
+        "/api/payments",
+        json={
+            "expenseId": eid,
+            "date": "2027-01-05",
+            "amount": 5000000,
+            "method": "Bancolombia",
+            "status": "pagado",
+            "ref": "TRX-1",
+            "notes": "Primer abono",
+        },
+    )
+    assert p.status_code == 200
+
+    # Templates
+    assert client.post("/api/templates/timeline").status_code == 200
+    assert client.post("/api/templates/checklist").status_code == 200
+
+    st = client.get("/api/state").json()
+    assert len(st["guests"]) == 1
+    assert st["guests"][0]["tableId"] == "t1"
+    assert len(st["expenses"]) == 1
+    assert len(st["payments"]) == 1
+    assert len(st["timeline"]) > 0
+    assert len(st["checklist"]) > 0
+
+    # Delete guest & expense (cascades payments)
+    assert client.delete(f"/api/guests/{gid}").status_code == 200
+    assert client.delete(f"/api/expenses/{eid}").status_code == 200
+    st2 = client.get("/api/state").json()
+    assert st2["guests"] == []
+    assert st2["expenses"] == []
+    assert st2["payments"] == []
+
+
+def test_pin_auth_gate(tmp_path, monkeypatch):
+    monkeypatch.setenv("SQLITE_PATH", str(tmp_path / "auth.db"))
+    monkeypatch.setenv("WEDDING_PIN", "1903")
+    monkeypatch.delenv("TURSO_DATABASE_URL", raising=False)
+
+    import app.config as cfg
+    import app.db as db_mod
+    import app.main as main_mod
+
+    importlib.reload(cfg)
+    importlib.reload(db_mod)
+    importlib.reload(main_mod)
+
+    c = TestClient(main_mod.app)
+    assert c.get("/api/state").status_code == 401
+    assert c.post("/api/auth/login", json={"pin": "wrong"}).status_code == 401
+    assert c.post("/api/auth/login", json={"pin": "1903"}).status_code == 200
+    assert c.get("/api/state").status_code == 200

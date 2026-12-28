@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Josué &amp; Sara — Organizador de Boda</title>
+  <meta name="description" content="Organizador integral de boda para Josué y Sara en Finca de eventos Heliconias, Cereté, Córdoba (19 de marzo de 2027)." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Optional PIN Login Gate -->
+  <div id="lock-screen" class="lock-screen hidden">
+    <div class="lock-card">
+      <div class="lock-swatches">
+        <span style="background:#423c23"></span>
+        <span style="background:#451414"></span>
+        <span style="background:#cebea8"></span>
+      </div>
+      <h1 class="lock-title">Josué &amp; Sara</h1>
+      <p class="lock-sub">19 de marzo de 2027 · Finca de eventos Heliconias<br />Ingresa el PIN compartido para editar y consultar.</p>
+      <form id="form-login" style="display:flex;flex-direction:column;gap:10px;">
+        <input id="login-pin" type="password" class="field" placeholder="PIN o contraseña" autocomplete="current-password" required style="text-align:center;font-size:16px;letter-spacing:0.15em;" />
+        <button type="submit" class="btn btn-primary" style="padding:10px 16px;font-size:13.5px;">Entrar al organizador</button>
+      </form>
+      <div id="login-error" class="lock-error"></div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="app-shell" class="shell hidden">
+    <div id="ephemeral-banner" class="notice-banner hidden">
+      <span><strong>Modo temporal en Vercel:</strong> conecta <code>TURSO_DATABASE_URL</code> y <code>TURSO_AUTH_TOKEN</code> en Vercel para guardar cambios 24/7.</span>
+      <button id="btn-export-banner" class="btn btn-secondary btn-sm" type="button">Descargar respaldo</button>
+    </div>
+
+    <header class="topbar">
+      <div class="topbar-row">
+        <div>
+          <div class="brand-kicker">Organizador de Boda · Borgoña</div>
+          <div class="brand-title-row">
+            <h1 id="hdr-couple" class="brand-title">Josué &amp; Sara</h1>
+            <span id="hdr-countdown" class="badge badge-burgundy tabular">Calculando...</span>
+            <span id="hdr-db-badge" class="badge badge-olive">SQLite</span>
+          </div>
+          <p id="hdr-meta" class="brand-meta">Finca de eventos Heliconias, Cereté, Córdoba · 19 mar 2027</p>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-refresh" class="btn btn-secondary" type="button" title="Recargar datos desde la base de datos">Sincronizar</button>
+          <button id="btn-settings" class="btn btn-secondary" type="button">Ajustes</button>
+          <button id="btn-export-json" class="btn btn-secondary" type="button">Respaldo JSON</button>
+          <label class="btn btn-secondary" style="cursor:pointer;">
+            Importar
+            <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="btn-logout" class="btn btn-danger hidden" type="button">Salir</button>
+        </div>
+      </div>
+
+      <nav class="tabs" aria-label="Secciones del organizador">
+        <button class="tab-btn active" data-tab="overview" type="button">Resumen</button>
+        <button class="tab-btn" data-tab="guests" type="button">Invitados</button>
+        <button class="tab-btn" data-tab="seating" type="button">Mesas y Asientos</button>
+        <button class="tab-btn" data-tab="venue3d" type="button">Simulación 3D</button>
+        <button class="tab-btn" data-tab="schedule" type="button">Cronogramas</button>
+        <button class="tab-btn" data-tab="budget" type="button">Presupuesto y Pagos</button>
+      </nav>
+    </header>
+
+    <main class="main">
+      <!-- ==================== OVERVIEW ==================== -->
+      <section id="tab-overview" class="section">
+        <div id="overview-kpis" class="kpi-grid"></div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Paleta y Referencia de Decoración</h2>
+              <span class="badge badge-olive">Finca Heliconias</span>
+            </div>
+            <div class="palette-card">
+              <img src="/assets/paleta-referencia.jpg" alt="Referencia de paleta Olive Green, Burgundy y Cream" class="palette-photo" />
+              <div>
+                <p style="margin:0;font-size:13px;color:var(--ink-muted);">
+                  Estilo cálido con velas altas, mantelería color crema, follaje verde oliva/musgo y acentos profundos en borgoña.
+                  Esta paleta ya está aplicada en la app y en la <strong>Simulación 3D</strong>.
+                </p>
+                <div class="swatch-list">
+                  <div class="swatch">
+                    <div class="swatch-color" style="background:#423c23"></div>
+                    <div class="swatch-info">
+                      <div class="swatch-name">Olive Green</div>
+                      <div class="swatch-hex">#423c23</div>
+                    </div>
+                  </div>
+                  <div class="swatch">
+                    <div class="swatch-color" style="background:#451414"></div>
+                    <div class="swatch-info">
+                      <div class="swatch-name">Burgundy</div>
+                      <div class="swatch-hex">#451414</div>
+                    </div>
+                  </div>
+                  <div class="swatch">
+                    <div class="swatch-color" style="background:#cebea8"></div>
+                    <div class="swatch-info">
+                      <div class="swatch-name">Cream</div>
+                      <div class="swatch-hex">#cebea8</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Avance General</h2>
+              <button class="btn-link" data-goto="seating" type="button">Ir al plano</button>
+            </div>
+            <div id="overview-progress"></div>
+          </div>
+        </div>
+
+        <div class="grid-even">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Presupuesto por Categoría</h2>
+              <button class="btn-link" data-goto="budget" type="button">Ver gastos</button>
+            </div>
+            <div id="overview-budget-chart"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Próximos Pagos y Tareas</h2>
+              <button class="btn-link" data-goto="schedule" type="button">Ver cronograma</button>
+            </div>
+            <div id="overview-upcoming"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== GUESTS ==================== -->
+      <section id="tab-guests" class="section hidden">
+        <div class="section-toolbar">
+          <div id="guest-stats" class="pill-group"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-export-guests-csv" class="btn btn-secondary" type="button">Exportar CSV</button>
+            <button id="btn-add-guest" class="btn btn-primary" type="button">+ Nuevo invitado</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="filter-row">
+            <input id="guest-search" type="search" class="field" placeholder="Buscar por nombre, familia, teléfono o notas..." />
+            <select id="guest-filter-rsvp" class="field">
+              <option value="all">Todo RSVP</option>
+              <option value="confirmado">Confirmado</option>
+              <option value="pendiente">Pendiente</option>
+              <option value="declinado">Declinado</option>
+            </select>
+            <select id="guest-filter-group" class="field">
+              <option value="all">Todos los grupos</option>
+              <option value="Familia Novia">Familia Novia (Sara)</option>
+              <option value="Familia Novio">Familia Novio (Josué)</option>
+              <option value="Amigos">Amigos</option>
+              <option value="Iglesia">Iglesia / Comunidad</option>
+              <option value="Trabajo">Trabajo</option>
+              <option value="Otros">Otros</option>
+            </select>
+            <select id="guest-filter-seat" class="field">
+              <option value="all">Todas las mesas</option>
+              <option value="assigned">Con mesa</option>
+              <option value="unassigned">Sin mesa</option>
+            </select>
+          </div>
+
+          <div id="guest-diet-summary" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Invitado / Familia</th>
+                  <th class="center">Puestos</th>
+                  <th>Grupo</th>
+                  <th>RSVP</th>
+                  <th>Menú</th>
+                  <th>Mesa</th>
+                  <th class="actions">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="guests-tbody"></tbody>
+            </table>
+          </div>
+          <div id="guests-empty" class="empty-box hidden">
+            <strong>Tu lista de invitados está lista para empezar</strong>
+            Agrega familiares, parejas o amigos para llevar el conteo hacia la meta de 120 invitados y asignarlos a las mesas.
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SEATING ==================== -->
+      <section id="tab-seating" class="section hidden">
+        <div class="section-toolbar">
+          <div id="seating-stats" class="pill-group"></div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <label class="check-line" style="margin:0;">
+              <input id="toggle-snap" type="checkbox" checked /> Ajustar a cuadrícula
+            </label>
+            <button id="btn-add-table" class="btn btn-primary" type="button">+ Nueva mesa</button>
+          </div>
+        </div>
+
+        <div class="grid-seating">
+          <div class="card card-tight">
+            <div class="card-header" style="margin-bottom:8px;">
+              <span style="font-size:12.5px;color:var(--ink-muted);">Arrastra las mesas para acomodar Finca Heliconias. Clic para asignar invitados.</span>
+              <span id="room-dims-label" class="badge badge-olive tabular">26m × 18m</span>
+            </div>
+            <div class="floorplan-wrap">
+              <svg id="floorplan-svg" viewBox="0 0 1040 720"></svg>
+            </div>
+            <div class="legend-row">
+              <span><span class="dot" style="background:var(--success)"></span>Confirmado</span>
+              <span><span class="dot" style="background:var(--warning)"></span>Pendiente</span>
+              <span><span class="dot" style="border:1px solid var(--ink-muted);background:transparent"></span>Asiento libre</span>
+            </div>
+          </div>
+
+          <div class="card card-tight" style="display:flex;flex-direction:column;gap:14px;">
+            <div id="table-inspector"></div>
+            <div style="border-top:1px solid var(--border-soft);padding-top:12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <span style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-muted);">Invitados sin mesa</span>
+                <span id="unassigned-count" class="badge badge-warning tabular">0</span>
+              </div>
+              <input id="unassigned-search" type="search" class="field" placeholder="Buscar invitado sin mesa..." style="margin-bottom:8px;" />
+              <div id="unassigned-list" style="display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 3D SIMULATION ==================== -->
+      <section id="tab-venue3d" class="section hidden">
+        <div class="section-toolbar">
+          <div>
+            <h2 class="card-title" style="font-size:24px;">Simulación 3D — Finca Heliconias</h2>
+            <p style="margin:2px 0 0;font-size:12.5px;color:var(--ink-muted);">Sincronizada en tiempo real con tus mesas, invitados y la paleta Olive Green, Burgundy &amp; Cream.</p>
+          </div>
+          <div class="pill-group">
+            <button class="pill-btn" data-cam="aerial" type="button">Aérea</button>
+            <button class="pill-btn" data-cam="entrance" type="button">Entrada</button>
+            <button class="pill-btn" data-cam="sweetheart" type="button">Novios</button>
+            <button class="pill-btn" data-cam="dance" type="button">Pista</button>
+          </div>
+        </div>
+
+        <div class="grid-3d">
+          <div class="card card-tight">
+            <div class="canvas-frame">
+              <canvas id="venue-3d-canvas"></canvas>
+              <div class="canvas-hud">
+                <span class="hud-chip">Arrastra para girar 360° · Rueda para zoom · Clic en una mesa</span>
+                <span id="venue-3d-stats" class="hud-chip tabular"></span>
+              </div>
+            </div>
+            <div id="venue-3d-selected" style="font-size:12.5px;color:var(--ink-muted);margin-top:8px;min-height:18px;"></div>
+          </div>
+
+          <div class="card card-tight">
+            <div class="control-group">
+              <h4>Ambiente e Iluminación</h4>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <button class="pill-btn active" data-mood="night" type="button" style="text-align:left;">Noche con velas y luces</button>
+                <button class="pill-btn" data-mood="sunset" type="button" style="text-align:left;">Atardecer en Cereté</button>
+                <button class="pill-btn" data-mood="day" type="button" style="text-align:left;">Día en jardín</button>
+              </div>
+            </div>
+            <div class="control-group">
+              <h4>Paleta de Mantelería</h4>
+              <select id="decor-palette" class="field">
+                <option value="heliconias">Olive, Burgundy &amp; Cream (Tuya)</option>
+                <option value="burgundy_rich">Total Burgundy &amp; Cream</option>
+                <option value="olive_garden">Olive Green &amp; Linen Cream</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <h4>Elementos Decorativos</h4>
+              <label class="check-line"><input id="d3-lights" type="checkbox" checked /> Luces cálidas colgantes</label>
+              <label class="check-line"><input id="d3-arch" type="checkbox" checked /> Arco floral ceremonia</label>
+              <label class="check-line"><input id="d3-centerpieces" type="checkbox" checked /> Centros musgo y velas</label>
+              <label class="check-line"><input id="d3-labels" type="checkbox" checked /> Etiquetas de mesas</label>
+              <label class="check-line"><input id="d3-guests" type="checkbox" checked /> Puntos de invitados</label>
+              <label class="check-line"><input id="d3-autorotate" type="checkbox" /> Rotación automática</label>
+            </div>
+            <div class="control-group">
+              <div class="range-line">
+                <div style="display:flex;justify-content:space-between;"><span>Inclinación</span><span id="val-pitch" class="tabular">34°</span></div>
+                <input id="slider-pitch" type="range" min="15" max="78" value="34" />
+              </div>
+              <div class="range-line">
+                <div style="display:flex;justify-content:space-between;"><span>Zoom</span><span id="val-zoom" class="tabular">100%</span></div>
+                <input id="slider-zoom" type="range" min="65" max="175" value="100" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SCHEDULE ==================== -->
+      <section id="tab-schedule" class="section hidden">
+        <div class="section-toolbar">
+          <div class="pill-group">
+            <button class="pill-btn active" data-sched-view="timeline" type="button">Día de la boda</button>
+            <button class="pill-btn" data-sched-view="checklist" type="button">Preparativos (Checklist)</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-load-template" class="btn btn-olive" type="button">Cargar plantilla base</button>
+            <button id="btn-add-schedule" class="btn btn-primary" type="button">+ Nuevo momento</button>
+          </div>
+        </div>
+
+        <div id="schedule-timeline-panel" class="card"></div>
+        <div id="schedule-checklist-panel" class="hidden" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </section>
+
+      <!-- ==================== BUDGET ==================== -->
+      <section id="tab-budget" class="section hidden">
+        <div id="budget-kpis" class="kpi-grid"></div>
+
+        <div class="section-toolbar">
+          <div class="pill-group">
+            <button class="pill-btn active" data-budget-view="expenses" type="button">Gastos y Proveedores</button>
+            <button class="pill-btn" data-budget-view="payments" type="button">Pagos y Abonos</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-export-budget-csv" class="btn btn-secondary" type="button">Exportar CSV</button>
+            <button id="btn-add-payment" class="btn btn-secondary" type="button">+ Registrar abono</button>
+            <button id="btn-add-expense" class="btn btn-primary" type="button">+ Nuevo gasto</button>
+          </div>
+        </div>
+
+        <div id="budget-expenses-panel" class="card">
+          <div class="filter-row-3">
+            <input id="expense-search" type="search" class="field" placeholder="Buscar proveedor o concepto..." />
+            <select id="expense-filter-cat" class="field"><option value="all">Todas categorías</option></select>
+            <select id="expense-filter-status" class="field">
+              <option value="all">Todos estados</option>
+              <option value="pagado">Pagado</option>
+              <option value="parcial">Abono parcial</option>
+              <option value="pendiente">Pendiente</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Concepto / Proveedor</th>
+                  <th>Categoría</th>
+                  <th class="num">Estimado</th>
+                  <th class="num">Real</th>
+                  <th class="num">Pagado</th>
+                  <th class="num">Saldo</th>
+                  <th>Estado</th>
+                  <th class="actions">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="expenses-tbody"></tbody>
+            </table>
+          </div>
+          <div id="expenses-empty" class="empty-box hidden">
+            <strong>Sin gastos registrados todavía</strong>
+            Agrega cada cotización o proveedor (Finca, catering, decoración, foto, DJ…) y luego registra tus abonos para llevar el control exacto.
+          </div>
+        </div>
+
+        <div id="budget-payments-panel" class="card hidden">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Proveedor / Gasto</th>
+                  <th>Método</th>
+                  <th>Referencia / Nota</th>
+                  <th class="num">Monto</th>
+                  <th>Estado</th>
+                  <th class="actions">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="payments-tbody"></tbody>
+            </table>
+          </div>
+          <div id="payments-empty" class="empty-box hidden">
+            <strong>Aún no has registrado pagos o abonos</strong>
+            Cuando agregues un gasto, puedes registrar aquí cada anticipo o pago programado con su fecha y método (Bancolombia, Nequi, efectivo…).
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal-root" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="modal-title"></h3>
+        <button id="modal-close" class="modal-close" type="button" aria-label="Cerrar">&times;</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
