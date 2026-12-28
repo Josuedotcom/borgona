@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <!-- Optional PIN Login Gate -->
-  <div id="lock-screen" class="lock-screen hidden">
+  <!-- PIN Login Gate (Pantalla inicial) -->
+  <div id="lock-screen" class="lock-screen">
     <div class="lock-card">
       <div class="lock-swatches">
         <span style="background:#423c23"></span>
@@ -20,10 +20,10 @@
         <span style="background:#cebea8"></span>
       </div>
       <h1 class="lock-title">Josué &amp; Sara</h1>
-      <p class="lock-sub">19 de marzo de 2027 · Finca de eventos Heliconias<br />Ingresa el PIN compartido para editar y consultar.</p>
+      <p class="lock-sub">19 de marzo de 2027 · Finca de eventos Heliconias<br />Ingresa el PIN compartido para cargar y editar la boda.</p>
       <form id="form-login" style="display:flex;flex-direction:column;gap:10px;">
-        <input id="login-pin" type="password" class="field" placeholder="PIN o contraseña" autocomplete="current-password" required style="text-align:center;font-size:16px;letter-spacing:0.15em;" />
-        <button type="submit" class="btn btn-primary" style="padding:10px 16px;font-size:13.5px;">Entrar al organizador</button>
+        <input id="login-pin" type="password" class="field" placeholder="Ingresa el PIN" autocomplete="current-password" inputmode="text" required style="text-align:center;font-size:16px;letter-spacing:0.15em;" />
+        <button id="btn-login-submit" type="submit" class="btn btn-primary" style="padding:10px 16px;font-size:13.5px;">Entrar al organizador</button>
       </form>
       <div id="login-error" class="lock-error"></div>
     </div>

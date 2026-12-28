@@ -1440,13 +1440,35 @@
   document.getElementById('form-login').addEventListener('submit', async e => {
     e.preventDefault();
     const err = document.getElementById('login-error');
+    const btn = document.getElementById('btn-login-submit');
+    const pinInput = document.getElementById('login-pin');
     err.textContent = '';
+    btn.disabled = true;
+    btn.textContent = 'Verificando...';
     try {
-      await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ pin: document.getElementById('login-pin').value }) });
-      document.getElementById('login-pin').value = '';
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: pinInput.value })
+      });
+      if (!res.ok) {
+        let detail = 'PIN incorrecto. Inténtalo de nuevo.';
+        try {
+          const j = await res.json();
+          if (j.detail) detail = j.detail;
+        } catch { /* ignore */ }
+        throw new Error(detail);
+      }
+      pinInput.value = '';
       await loadState(true);
     } catch (ex) {
-      err.textContent = ex.message || 'PIN incorrecto';
+      err.textContent = ex.message || 'PIN incorrecto. Inténtalo de nuevo.';
+      pinInput.focus();
+      pinInput.select();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Entrar al organizador';
     }
   });
 
