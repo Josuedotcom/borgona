@@ -5,7 +5,7 @@ import time
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import config, seed
@@ -424,10 +424,14 @@ def delete_payment(payment_id: str) -> dict[str, Any]:
     return {"ok": True}
 
 
-# ---------- Static frontend for local development ----------
-if config.PUBLIC_DIR.exists():
-    @app.get("/")
-    def index_html() -> FileResponse:
-        return FileResponse(config.PUBLIC_DIR / "index.html")
+# ---------- Static frontend ----------
+@app.get("/", include_in_schema=False)
+def index_html() -> Response:
+    index_file = config.PUBLIC_DIR / "index.html"
+    if index_file.exists():
+        return FileResponse(index_file)
+    return RedirectResponse("/index.html")
 
+
+if config.PUBLIC_DIR.exists():
     app.mount("/", StaticFiles(directory=str(config.PUBLIC_DIR), html=True), name="public")
