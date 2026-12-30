@@ -29,11 +29,21 @@ SCHEMA_STATEMENTS = [
         name TEXT NOT NULL,
         party_size INTEGER NOT NULL DEFAULT 1,
         grp TEXT NOT NULL DEFAULT 'Familia Novia',
+        origin TEXT NOT NULL DEFAULT '',
+        phase TEXT NOT NULL DEFAULT '150',
+        city TEXT NOT NULL DEFAULT '',
+        relation TEXT NOT NULL DEFAULT '',
         rsvp TEXT NOT NULL DEFAULT 'pendiente',
         diet TEXT NOT NULL DEFAULT 'Estándar',
         phone TEXT NOT NULL DEFAULT '',
         notes TEXT NOT NULL DEFAULT '',
         table_id TEXT
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS app_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
     )
     """,
     """
@@ -224,6 +234,22 @@ class Database:
         if self._initialized:
             return
         self.execute_batch([(stmt, []) for stmt in SCHEMA_STATEMENTS])
+
+        # Safe column migration for existing SQLite / Turso databases
+        cols_rows = self.execute("PRAGMA table_info(guests)")
+        existing_cols = {r.get("name") for r in cols_rows}
+        alter_stmts: list[tuple[str, list[Any]]] = []
+        for col, ddl in [
+            ("origin", "TEXT NOT NULL DEFAULT ''"),
+            ("phase", "TEXT NOT NULL DEFAULT '150'"),
+            ("city", "TEXT NOT NULL DEFAULT ''"),
+            ("relation", "TEXT NOT NULL DEFAULT ''"),
+        ]:
+            if col not in existing_cols:
+                alter_stmts.append((f"ALTER TABLE guests ADD COLUMN {col} {ddl}", []))
+        if alter_stmts:
+            self.execute_batch(alter_stmts)
+
         existing = self.execute("SELECT id FROM settings WHERE id = 1")
         if not existing:
             s = seed.DEFAULT_SETTINGS
@@ -249,6 +275,31 @@ class Database:
                     [f["id"], f["type"], f["label"], f["x"], f["y"], f["w"], f["h"]],
                 ))
             self.execute_batch(stmts)
+
+        # Auto-load the 168-guest initial list once if guests table is empty
+        meta_row = self.execute("SELECT value FROM app_meta WHERE key = 'initial_guests_loaded'")
+        if not meta_row:
+            cnt_row = self.execute("SELECT COUNT(*) AS cnt FROM guests")
+            cnt = int((cnt_row[0].get("cnt") if cnt_row else 0) or 0)
+            seed_file = Path(__file__).resolve().parent / "guests_seed.json"
+            guest_stmts: list[tuple[str, list[Any]]] = []
+            if cnt == 0 and seed_file.exists():
+                initial_guests = json.loads(seed_file.read_text(encoding="utf-8"))
+                for g in initial_guests:
+                    guest_stmts.append((
+                        """INSERT OR IGNORE INTO guests
+                           (id, name, party_size, grp, origin, phase, city, relation, rsvp, diet, phone, notes, table_id)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        [
+                            g["id"], g["name"], int(g.get("partySize", 1)), g.get("group", "Amigos"),
+                            g.get("origin", ""), g.get("phase", "150"), g.get("city", ""), g.get("relation", ""),
+                            g.get("rsvp", "pendiente"), g.get("diet", "Estándar"), g.get("phone", ""),
+                            g.get("notes", ""), g.get("tableId"),
+                        ],
+                    ))
+            guest_stmts.append(("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('initial_guests_loaded', '1')", []))
+            self.execute_batch(guest_stmts)
+
         self._initialized = True
 
     def get_full_state(self) -> dict[str, Any]:
@@ -283,6 +334,10 @@ class Database:
                     "name": r["name"],
                     "partySize": int(r["party_size"] or 1),
                     "group": r["grp"],
+                    "origin": r.get("origin") or "",
+                    "phase": r.get("phase") or "150",
+                    "city": r.get("city") or "",
+                    "relation": r.get("relation") or "",
                     "rsvp": r["rsvp"],
                     "diet": r["diet"],
                     "phone": r.get("phone") or "",

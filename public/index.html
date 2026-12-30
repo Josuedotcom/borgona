@@ -155,7 +155,19 @@
 
         <div class="card">
           <div class="filter-row">
-            <input id="guest-search" type="search" class="field" placeholder="Buscar por nombre, familia, teléfono o notas..." />
+            <input id="guest-search" type="search" class="field" placeholder="Buscar por nombre, ciudad, relación o notas..." />
+            <select id="guest-filter-phase" class="field">
+              <option value="all">Todas las fases</option>
+              <option value="120">Fase 120</option>
+              <option value="150">Fase 150</option>
+              <option value="opcional">Opcional / Espera</option>
+            </select>
+            <select id="guest-filter-origin" class="field">
+              <option value="all">Todo origen</option>
+              <option value="JOSUE">Josué</option>
+              <option value="SARA">Sara</option>
+              <option value="AMBOS">Ambos</option>
+            </select>
             <select id="guest-filter-rsvp" class="field">
               <option value="all">Todo RSVP</option>
               <option value="confirmado">Confirmado</option>
@@ -166,8 +178,8 @@
               <option value="all">Todos los grupos</option>
               <option value="Familia Novia">Familia Novia (Sara)</option>
               <option value="Familia Novio">Familia Novio (Josué)</option>
-              <option value="Amigos">Amigos</option>
               <option value="Iglesia">Iglesia / Comunidad</option>
+              <option value="Amigos">Amigos</option>
               <option value="Trabajo">Trabajo</option>
               <option value="Otros">Otros</option>
             </select>
@@ -184,11 +196,12 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Invitado / Familia</th>
+                  <th>Invitado / Ciudad</th>
                   <th class="center">Puestos</th>
-                  <th>Grupo</th>
+                  <th>Fase</th>
+                  <th>Origen</th>
+                  <th>Grupo / Relación</th>
                   <th>RSVP</th>
-                  <th>Menú</th>
                   <th>Mesa</th>
                   <th class="actions">Acciones</th>
                 </tr>

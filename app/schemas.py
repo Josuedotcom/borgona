@@ -24,6 +24,10 @@ class GuestIn(BaseModel):
     name: str = Field(..., min_length=1)
     partySize: int = Field(1, ge=1, le=20)
     group: str = "Familia Novia"
+    origin: str = ""
+    phase: str = "150"
+    city: str = ""
+    relation: str = ""
     rsvp: Literal["pendiente", "confirmado", "declinado"] = "pendiente"
     diet: str = "Estándar"
     phone: str = ""

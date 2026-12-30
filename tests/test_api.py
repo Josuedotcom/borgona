@@ -33,7 +33,12 @@ def test_seed_real_wedding_data(client):
     assert st["settings"]["date"] == "2027-03-19"
     assert "Heliconias" in st["settings"]["venue"]
     assert st["settings"]["estimatedGuests"] == 120
-    assert st["guests"] == []
+    assert len(st["guests"]) == 168
+    assert sum(1 for g in st["guests"] if g["phase"] == "120") == 63
+    assert sum(1 for g in st["guests"] if g["phase"] == "150") == 105
+    eva = [g for g in st["guests"] if g["name"] == "EVA PARTENIDA"]
+    assert len(eva) == 1
+    assert "Karina Castillo" in eva[0]["notes"]
     assert st["expenses"] == []
     assert st["payments"] == []
     # Mesa Novios (2) + 12 mesas redondas (10) = 122 sillas
@@ -41,6 +46,8 @@ def test_seed_real_wedding_data(client):
 
 
 def test_crud_flow(client):
+    initial_count = len(client.get("/api/state").json()["guests"])
+
     # Create guest and assign to Mesa 1
     g = client.post(
         "/api/guests",
@@ -48,6 +55,10 @@ def test_crud_flow(client):
             "name": "Familia Ejemplo",
             "partySize": 3,
             "group": "Familia Novia",
+            "origin": "SARA",
+            "phase": "150",
+            "city": "CERETÉ",
+            "relation": "Familia",
             "rsvp": "confirmado",
             "diet": "Estándar",
             "phone": "3001234567",
@@ -57,6 +68,27 @@ def test_crud_flow(client):
     )
     assert g.status_code == 200
     gid = g.json()["id"]
+
+    # Move guest phase 150 -> 120
+    upd = client.put(
+        f"/api/guests/{gid}",
+        json={
+            "name": "Familia Ejemplo",
+            "partySize": 3,
+            "group": "Familia Novia",
+            "origin": "SARA",
+            "phase": "120",
+            "city": "CERETÉ",
+            "relation": "Familia",
+            "rsvp": "confirmado",
+            "diet": "Estándar",
+            "phone": "3001234567",
+            "notes": "Llegada temprana",
+            "tableId": "t1",
+        },
+    )
+    assert upd.status_code == 200
+    assert upd.json()["phase"] == "120"
 
     # Create expense and payment
     e = client.post(
@@ -92,8 +124,11 @@ def test_crud_flow(client):
     assert client.post("/api/templates/checklist").status_code == 200
 
     st = client.get("/api/state").json()
-    assert len(st["guests"]) == 1
-    assert st["guests"][0]["tableId"] == "t1"
+    assert len(st["guests"]) == initial_count + 1
+    created = [x for x in st["guests"] if x["id"] == gid][0]
+    assert created["tableId"] == "t1"
+    assert created["phase"] == "120"
+    assert created["city"] == "CERETÉ"
     assert len(st["expenses"]) == 1
     assert len(st["payments"]) == 1
     assert len(st["timeline"]) > 0
@@ -103,7 +138,7 @@ def test_crud_flow(client):
     assert client.delete(f"/api/guests/{gid}").status_code == 200
     assert client.delete(f"/api/expenses/{eid}").status_code == 200
     st2 = client.get("/api/state").json()
-    assert st2["guests"] == []
+    assert len(st2["guests"]) == initial_count
     assert st2["expenses"] == []
     assert st2["payments"] == []
 

@@ -422,12 +422,25 @@
   }
 
   // ---------- GUESTS ----------
+  function phaseBadge(phase) {
+    const p = String(phase || '150');
+    if (p === '120') return '<span class="badge badge-burgundy">Fase 120</span>';
+    if (p === 'opcional') return '<span class="badge badge-neutral">Opcional</span>';
+    return '<span class="badge badge-olive">Fase 150</span>';
+  }
+
   function renderGuests() {
     const gt = guestTotals();
     const est = Number(state.settings.estimatedGuests) || 120;
+    const f120 = state.guests.filter(g => g.rsvp !== 'declinado' && (g.phase || '150') === '120').reduce((s, g) => s + (Number(g.partySize) || 1), 0);
+    const f150 = state.guests.filter(g => g.rsvp !== 'declinado' && (g.phase || '150') === '150').reduce((s, g) => s + (Number(g.partySize) || 1), 0);
+    const fOpt = state.guests.filter(g => g.rsvp !== 'declinado' && g.phase === 'opcional').reduce((s, g) => s + (Number(g.partySize) || 1), 0);
+
     document.getElementById('guest-stats').innerHTML = `
-      <span class="badge badge-olive tabular">Meta: ${est}</span>
-      <span class="badge badge-neutral tabular">En lista: ${gt.active}</span>
+      <span class="badge badge-burgundy tabular">Fase 120: ${f120} / ${est}</span>
+      <span class="badge badge-olive tabular">Fase 150: ${f150}</span>
+      ${fOpt ? `<span class="badge badge-neutral tabular">Opcional: ${fOpt}</span>` : ''}
+      <span class="badge badge-neutral tabular">Total activos: ${gt.active}</span>
       <span class="badge badge-success tabular">Confirmados: ${gt.confirmed}</span>
       <span class="badge badge-warning tabular">Sin mesa: ${gt.active - gt.assigned}</span>
     `;
@@ -441,12 +454,17 @@
       .map(([d, n]) => `<span class="badge badge-neutral tabular">Menú ${esc(d)}: ${n}</span>`).join('');
 
     const q = (document.getElementById('guest-search').value || '').trim().toLowerCase();
+    const fPhase = document.getElementById('guest-filter-phase').value;
+    const fOrigin = document.getElementById('guest-filter-origin').value;
     const fRsvp = document.getElementById('guest-filter-rsvp').value;
     const fGrp = document.getElementById('guest-filter-group').value;
     const fSeat = document.getElementById('guest-filter-seat').value;
 
     const list = state.guests.filter(g => {
-      if (q && !(g.name + ' ' + g.notes + ' ' + g.phone + ' ' + g.group).toLowerCase().includes(q)) return false;
+      const hay = `${g.name} ${g.city || ''} ${g.relation || ''} ${g.notes || ''} ${g.phone || ''} ${g.group || ''}`.toLowerCase();
+      if (q && !hay.includes(q)) return false;
+      if (fPhase !== 'all' && (g.phase || '150') !== fPhase) return false;
+      if (fOrigin !== 'all' && (g.origin || '') !== fOrigin) return false;
       if (fRsvp !== 'all' && g.rsvp !== fRsvp) return false;
       if (fGrp !== 'all' && g.group !== fGrp) return false;
       if (fSeat === 'assigned' && !g.tableId) return false;
@@ -457,15 +475,18 @@
     document.getElementById('guests-empty').classList.toggle('hidden', list.length > 0);
     document.getElementById('guests-tbody').innerHTML = list.map(g => {
       const t = state.tables.find(x => x.id === g.tableId);
+      const sub = [g.city, g.phone, g.notes].filter(Boolean).join(' · ');
+      const rel = [g.group, g.relation].filter(Boolean).join(' · ');
       return `<tr>
         <td>
           <div style="font-weight:600;">${esc(g.name)}</div>
-          <div style="font-size:12px;color:var(--ink-muted);">${esc([g.phone, g.notes].filter(Boolean).join(' · '))}</div>
+          ${sub ? `<div style="font-size:12px;color:var(--ink-muted);">${esc(sub)}</div>` : ''}
         </td>
         <td class="center tabular" style="font-weight:600;">${g.partySize}</td>
-        <td style="font-size:12.5px;color:var(--ink-muted);">${esc(g.group)}</td>
+        <td><button type="button" style="border:none;background:none;padding:0;cursor:pointer;" data-cycle-phase="${g.id}" title="Clic para mover entre Fase 120, 150 y Opcional">${phaseBadge(g.phase)}</button></td>
+        <td style="font-size:12.5px;">${esc(g.origin || '—')}</td>
+        <td style="font-size:12.5px;color:var(--ink-muted);">${esc(rel)}</td>
         <td><button type="button" style="border:none;background:none;padding:0;cursor:pointer;" data-cycle-rsvp="${g.id}" title="Clic para cambiar estado">${rsvpBadge(g.rsvp)}</button></td>
-        <td style="font-size:12.5px;">${esc(g.diet || 'Estándar')}</td>
         <td style="font-size:12.5px;">${t ? `<button class="btn-link" data-jump-table="${t.id}" type="button">${esc(t.name)}</button>` : (g.rsvp === 'declinado' ? 'N/A' : '<span class="badge badge-warning">Sin mesa</span>')}</td>
         <td class="actions">
           <button class="btn btn-secondary btn-sm" data-edit-guest="${g.id}" type="button">Editar</button>
@@ -487,12 +508,40 @@
         </div>
         <div class="form-grid-2">
           <div>
+            <label class="field-label">Fase</label>
+            <select name="phase" class="field">
+              <option value="120" ${(g?.phase || '120') === '120' ? 'selected' : ''}>Fase 120 (Prioritaria)</option>
+              <option value="150" ${g?.phase === '150' ? 'selected' : ''}>Fase 150</option>
+              <option value="opcional" ${g?.phase === 'opcional' ? 'selected' : ''}>Opcional / Lista de espera</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Origen</label>
+            <select name="origin" class="field">
+              <option value="JOSUE" ${g?.origin === 'JOSUE' ? 'selected' : ''}>JOSUE</option>
+              <option value="SARA" ${g?.origin === 'SARA' ? 'selected' : ''}>SARA</option>
+              <option value="AMBOS" ${g?.origin === 'AMBOS' ? 'selected' : ''}>AMBOS</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div>
             <label class="field-label">Puestos (incluye acompañantes)</label>
             <input name="partySize" type="number" min="1" max="20" class="field tabular" value="${g?.partySize || 1}" />
           </div>
           <div>
             <label class="field-label">Grupo</label>
             <select name="group" class="field">${GUEST_GROUPS.map(gr => `<option ${g?.group === gr ? 'selected' : ''}>${esc(gr)}</option>`).join('')}</select>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div>
+            <label class="field-label">Relación / Parentesco</label>
+            <input name="relation" class="field" value="${esc(g?.relation || '')}" placeholder="Familia, Iglesia, Pareja, Amigo..." />
+          </div>
+          <div>
+            <label class="field-label">Ciudad</label>
+            <input name="city" class="field" value="${esc(g?.city || '')}" placeholder="CIÉNAGA, CERETÉ, MONTERÍA..." />
           </div>
         </div>
         <div class="form-grid-2">
@@ -521,7 +570,7 @@
         </div>
         <div>
           <label class="field-label">Notas</label>
-          <textarea name="notes" rows="2" class="field" placeholder="Acompañantes, alergias, silla bebé...">${esc(g?.notes || '')}</textarea>
+          <textarea name="notes" rows="2" class="field" placeholder="Cupo, acompañantes, alergias...">${esc(g?.notes || '')}</textarea>
         </div>
         <div class="modal-foot">
           <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-close').click()">Cancelar</button>
@@ -534,8 +583,12 @@
         const fd = new FormData(e.target);
         const payload = {
           name: fd.get('name').trim(),
+          phase: fd.get('phase'),
+          origin: fd.get('origin'),
           partySize: Math.max(1, parseInt(fd.get('partySize'), 10) || 1),
           group: fd.get('group'),
+          relation: fd.get('relation').trim(),
+          city: fd.get('city').trim(),
           rsvp: fd.get('rsvp'),
           diet: fd.get('diet'),
           phone: fd.get('phone').trim(),
@@ -1503,10 +1556,10 @@
   };
 
   document.getElementById('btn-export-guests-csv').onclick = () => {
-    const rows = [['Nombre', 'Puestos', 'Grupo', 'RSVP', 'Menú', 'Teléfono', 'Mesa', 'Notas']];
+    const rows = [['Nombre', 'Puestos', 'Fase', 'Origen', 'Grupo', 'Relación', 'Ciudad', 'RSVP', 'Menú', 'Teléfono', 'Mesa', 'Notas']];
     state.guests.forEach(g => {
       const t = state.tables.find(x => x.id === g.tableId);
-      rows.push([g.name, g.partySize, g.group, g.rsvp, g.diet, g.phone, t ? t.name : '', g.notes]);
+      rows.push([g.name, g.partySize, g.phase || '150', g.origin || '', g.group, g.relation || '', g.city || '', g.rsvp, g.diet, g.phone, t ? t.name : '', g.notes]);
     });
     downloadFile('invitados-josue-sara.csv', '\uFEFF' + csvStr(rows), 'text/csv;charset=utf-8');
   };
@@ -1519,7 +1572,7 @@
     downloadFile('presupuesto-josue-sara.csv', '\uFEFF' + csvStr(rows), 'text/csv;charset=utf-8');
   };
 
-  ['guest-search', 'guest-filter-rsvp', 'guest-filter-group', 'guest-filter-seat'].forEach(id => {
+  ['guest-search', 'guest-filter-phase', 'guest-filter-origin', 'guest-filter-rsvp', 'guest-filter-group', 'guest-filter-seat'].forEach(id => {
     document.getElementById(id).addEventListener('input', renderGuests);
     document.getElementById(id).addEventListener('change', renderGuests);
   });
@@ -1571,6 +1624,15 @@
     if (b.dataset.jumpTable) { selectedTableId = b.dataset.jumpTable; return switchTab('seating'); }
     if (b.dataset.editGuest) return openGuestModal(b.dataset.editGuest);
     if (b.dataset.delGuest) return confirmModal('Eliminar invitado', '¿Eliminar este invitado?', 'Eliminar', async () => { await api(`/api/guests/${b.dataset.delGuest}`, { method: 'DELETE' }); await loadState(true); toast('Eliminado'); });
+    if (b.dataset.cyclePhase) {
+      const g = state.guests.find(x => x.id === b.dataset.cyclePhase); if (!g) return;
+      const ord = ['120', '150', 'opcional'];
+      const phase = ord[(ord.indexOf(g.phase || '150') + 1) % ord.length];
+      await api(`/api/guests/${g.id}`, { method: 'PUT', body: JSON.stringify({ ...g, phase }) });
+      await loadState(true);
+      toast(`${g.name} movido a ${phase === 'opcional' ? 'Opcional' : 'Fase ' + phase}`);
+      return;
+    }
     if (b.dataset.cycleRsvp) {
       const g = state.guests.find(x => x.id === b.dataset.cycleRsvp); if (!g) return;
       const ord = ['pendiente', 'confirmado', 'declinado'];

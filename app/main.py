@@ -160,8 +160,8 @@ def import_backup(payload: ImportPayload) -> dict[str, Any]:
         ))
     for g in payload.guests:
         stmts.append((
-            "INSERT INTO guests (id, name, party_size, grp, rsvp, diet, phone, notes, table_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [g.get("id") or _new_id("g"), g["name"], int(g.get("partySize", 1)), g.get("group", "Amigos"), g.get("rsvp", "pendiente"), g.get("diet", "Estándar"), g.get("phone", ""), g.get("notes", ""), g.get("tableId") or None],
+            "INSERT INTO guests (id, name, party_size, grp, origin, phase, city, relation, rsvp, diet, phone, notes, table_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [g.get("id") or _new_id("g"), g["name"], int(g.get("partySize", 1)), g.get("group", "Amigos"), g.get("origin", ""), g.get("phase", "150"), g.get("city", ""), g.get("relation", ""), g.get("rsvp", "pendiente"), g.get("diet", "Estándar"), g.get("phone", ""), g.get("notes", ""), g.get("tableId") or None],
         ))
     for tm in payload.timeline:
         stmts.append((
@@ -209,8 +209,8 @@ def create_guest(data: GuestIn) -> dict[str, Any]:
     gid = _new_id("g")
     table_id = None if data.rsvp == "declinado" else (data.tableId or None)
     db.execute(
-        "INSERT INTO guests (id, name, party_size, grp, rsvp, diet, phone, notes, table_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [gid, data.name.strip(), data.partySize, data.group, data.rsvp, data.diet, data.phone.strip(), data.notes.strip(), table_id],
+        "INSERT INTO guests (id, name, party_size, grp, origin, phase, city, relation, rsvp, diet, phone, notes, table_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [gid, data.name.strip(), data.partySize, data.group, data.origin.strip(), data.phase.strip() or "150", data.city.strip(), data.relation.strip(), data.rsvp, data.diet, data.phone.strip(), data.notes.strip(), table_id],
     )
     return {"id": gid, **data.model_dump(), "tableId": table_id}
 
@@ -220,9 +220,9 @@ def update_guest(guest_id: str, data: GuestIn) -> dict[str, Any]:
     db.ensure_initialized()
     table_id = None if data.rsvp == "declinado" else (data.tableId or None)
     db.execute(
-        """UPDATE guests SET name=?, party_size=?, grp=?, rsvp=?, diet=?, phone=?, notes=?, table_id=?
+        """UPDATE guests SET name=?, party_size=?, grp=?, origin=?, phase=?, city=?, relation=?, rsvp=?, diet=?, phone=?, notes=?, table_id=?
            WHERE id=?""",
-        [data.name.strip(), data.partySize, data.group, data.rsvp, data.diet, data.phone.strip(), data.notes.strip(), table_id, guest_id],
+        [data.name.strip(), data.partySize, data.group, data.origin.strip(), data.phase.strip() or "150", data.city.strip(), data.relation.strip(), data.rsvp, data.diet, data.phone.strip(), data.notes.strip(), table_id, guest_id],
     )
     return {"id": guest_id, **data.model_dump(), "tableId": table_id}
 
