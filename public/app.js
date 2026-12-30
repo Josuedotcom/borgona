@@ -273,7 +273,7 @@
   function switchTab(tab) {
     activeTab = tab;
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-    ['overview', 'guests', 'seating', 'venue3d', 'schedule', 'budget'].forEach(t => {
+    ['overview', 'guests', 'seating', 'venue3d', 'schedule', 'calendar', 'budget'].forEach(t => {
       document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
     });
     renderCurrent();
@@ -1531,6 +1531,14 @@
 
   document.querySelectorAll('[data-sched-view]').forEach(b => b.onclick = () => { scheduleView = b.dataset.schedView; renderSchedule(); });
   document.querySelectorAll('[data-budget-view]').forEach(b => b.onclick = () => { budgetView = b.dataset.budgetView; renderBudget(); });
+  document.querySelectorAll('[data-cal-mode]').forEach(b => b.onclick = () => {
+    const mode = b.dataset.calMode;
+    document.querySelectorAll('[data-cal-mode]').forEach(x => x.classList.toggle('active', x === b));
+    const iframe = document.getElementById('gcal-iframe');
+    if (iframe) {
+      iframe.src = `https://calendar.google.com/calendar/embed?src=170a6829bbccc7dea762e1886b33cd5348b13982c166cee2f43e51c2f5507337%40group.calendar.google.com&ctz=America%2FBogota&showTitle=0&showPrint=0&showCalendars=0&bgcolor=%23fcf9f4&mode=${mode}`;
+    }
+  });
   document.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => {
     cam3D.mood = b.dataset.mood;
     document.querySelectorAll('[data-mood]').forEach(x => x.classList.toggle('active', x === b));
