@@ -1221,7 +1221,7 @@
     const dx = e.clientX - orbit.x, dy = e.clientY - orbit.y;
     if (Math.abs(dx) > 4 || Math.abs(dy) > 4) orbit.moved = true;
     cam3D.yaw = orbit.yaw + dx * 0.008;
-    cam3D.pitch = Math.max(0.24, Math.min(1.36, orbit.pitch + dy * 0.006));
+    cam3D.pitch = Math.max(0, Math.min(1.36, orbit.pitch + dy * 0.006));
     const deg = Math.round((cam3D.pitch * 180) / Math.PI);
     document.getElementById('slider-pitch').value = deg;
     document.getElementById('val-pitch').textContent = deg + '°';
@@ -2076,6 +2076,7 @@
     else if (k === 'entrance') { cam3D.yaw = 0; cam3D.pitch = 0.36; cam3D.zoom = 1.1; }
     else if (k === 'sweetheart') { cam3D.yaw = Math.PI; cam3D.pitch = 0.42; cam3D.zoom = 1.16; }
     else if (k === 'dance') { cam3D.yaw = 0.72; cam3D.pitch = 0.56; cam3D.zoom = 1.22; }
+    else if (k === 'eye') { cam3D.yaw = 0; cam3D.pitch = 0; cam3D.zoom = 1.15; }
     const deg = Math.round((cam3D.pitch * 180) / Math.PI);
     document.getElementById('slider-pitch').value = deg; document.getElementById('val-pitch').textContent = deg + '°';
     const pct = Math.round(cam3D.zoom * 100);
