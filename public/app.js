@@ -211,6 +211,29 @@
     return { estimated, actual, paid, scheduled, pending, totalBudget };
   }
 
+  function unitCostStats() {
+    const active = state.guests.filter(g => g.rsvp !== 'declinado');
+    const p120 = active.filter(g => (g.phase || '150') === '120').reduce((s, g) => s + (Number(g.partySize) || 1), 0);
+    const p150 = active.filter(g => (g.phase || '150') === '150').reduce((s, g) => s + (Number(g.partySize) || 1), 0);
+    const baseLabel = p120 > 0 ? 'Fase 120' : 'Fase 150';
+    const baseCount = p120 > 0 ? p120 : p150;
+
+    let sharedCost = 0;
+    let individualCost = 0;
+    let individualCount = 0;
+    state.expenses.forEach(e => {
+      const cost = Number(e.actual) > 0 ? Number(e.actual) : Number(e.estimated) || 0;
+      if (e.perGuest === false) {
+        individualCost += cost;
+        individualCount += 1;
+      } else {
+        sharedCost += cost;
+      }
+    });
+    const unitCost = baseCount > 0 ? sharedCost / baseCount : 0;
+    return { baseLabel, baseCount, sharedCost, individualCost, individualCount, unitCost };
+  }
+
   function rsvpBadge(rsvp) {
     if (rsvp === 'confirmado') return '<span class="badge badge-success">Confirmado</span>';
     if (rsvp === 'declinado') return '<span class="badge badge-danger">Declinado</span>';
@@ -249,17 +272,33 @@
     if (e.target.id === 'modal-root') closeModal();
   });
 
+  function getCountdownParts() {
+    const s = state?.settings;
+    if (!s?.date) return null;
+    const target = new Date(`${s.date}T${s.time || '16:00'}:00`);
+    const diff = target - new Date();
+    const past = diff < 0;
+    const abs = Math.abs(diff);
+    const days = Math.floor(abs / 86400000);
+    const hours = Math.floor((abs % 86400000) / 3600000);
+    const mins = Math.floor((abs % 3600000) / 60000);
+    return { days, hours, mins, past, totalDays: Math.ceil(diff / 86400000) };
+  }
+
   // ---------- Header & Tabs ----------
   function renderHeader() {
     const s = state.settings;
     document.getElementById('hdr-couple').textContent = s.couple || 'Josué & Sara';
     document.getElementById('hdr-meta').textContent = `${s.venue} · ${fmtDate(s.date)} · ${s.time || '16:00'}`;
     const cd = document.getElementById('hdr-countdown');
-    if (s.date) {
-      const target = new Date(`${s.date}T${s.time || '16:00'}:00`);
-      const days = Math.ceil((target - new Date()) / 86400000);
-      cd.textContent = days > 1 ? `Faltan ${days} días` : days === 1 ? '¡Es mañana!' : days === 0 ? '¡Hoy es el gran día!' : `Hace ${Math.abs(days)} días`;
-    } else cd.textContent = 'Fecha por definir';
+    const cp = getCountdownParts();
+    if (cp) {
+      if (cp.past) cd.textContent = `Hace ${cp.days} días`;
+      else if (cp.days === 0 && cp.hours === 0) cd.textContent = '¡Es hoy!';
+      else cd.textContent = `Faltan ${cp.days} días · ${cp.hours}h ${cp.mins}m`;
+    } else {
+      cd.textContent = 'Fecha por definir';
+    }
 
     const dbBadge = document.getElementById('hdr-db-badge');
     const mode = state.meta?.dbMode || 'sqlite-local';
@@ -298,16 +337,36 @@
   function renderOverview() {
     const gt = guestTotals();
     const bt = budgetTotals();
+    const uc = unitCostStats();
+    const cp = getCountdownParts();
     const est = Number(state.settings.estimatedGuests) || 120;
     const doneTasks = state.checklist.filter(c => c.done).length;
     const totalTasks = state.checklist.length;
     const taskPct = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0;
 
+    const banner = document.getElementById('overview-countdown-banner');
+    if (cp && !cp.past) {
+      banner.innerHTML = `
+        <div>
+          <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:0.14em;color:#cebea8;font-weight:600;">Cuenta regresiva al gran día</div>
+          <div style="font-family:var(--font-display);font-size:28px;font-weight:600;line-height:1.1;margin-top:2px;">${esc(fmtDate(state.settings.date))} · ${esc(state.settings.time || '16:00')}</div>
+          <div style="font-size:13px;color:#e8ddd0;margin-top:2px;">${esc(state.settings.venue)}</div>
+        </div>
+        <div class="countdown-digits">
+          <div class="cd-unit"><div class="cd-num tabular">${cp.days}</div><div class="cd-lbl">Días</div></div>
+          <div class="cd-unit"><div class="cd-num tabular">${String(cp.hours).padStart(2, '0')}</div><div class="cd-lbl">Horas</div></div>
+          <div class="cd-unit"><div class="cd-num tabular">${String(cp.mins).padStart(2, '0')}</div><div class="cd-lbl">Minutos</div></div>
+        </div>
+      `;
+    } else {
+      banner.innerHTML = `<div><strong>${esc(state.settings.couple)}</strong> · ${esc(fmtDate(state.settings.date))}</div>`;
+    }
+
     document.getElementById('overview-kpis').innerHTML = `
       <div class="kpi-card">
         <div class="kpi-label">Invitados en lista</div>
         <div class="kpi-value tabular">${gt.active} <span style="font-size:15px;color:var(--ink-muted);font-family:var(--font-sans);font-weight:400;">/ ${est}</span></div>
-        <div class="kpi-sub tabular">${gt.confirmed} confirmados · ${gt.pending} pendientes</div>
+        <div class="kpi-sub tabular">${uc.baseCount} en ${uc.baseLabel} · ${gt.confirmed} confirmados</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Capacidad de mesas</div>
@@ -317,7 +376,7 @@
       <div class="kpi-card">
         <div class="kpi-label">Gasto comprometido</div>
         <div class="kpi-value tabular truncate" style="font-size:23px;">${esc(fmtMoney(bt.actual))}</div>
-        <div class="kpi-sub tabular">${bt.totalBudget > 0 ? `${Math.round((bt.actual / bt.totalBudget) * 100)}% de ${esc(fmtMoney(bt.totalBudget))}` : 'Define tu presupuesto en Ajustes'}</div>
+        <div class="kpi-sub tabular">${uc.baseCount > 0 ? `Unitario (${uc.baseLabel}): ${esc(fmtMoney(uc.unitCost))}` : 'Sin invitados en fase menor'}</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Total pagado (abonos)</div>
@@ -1195,7 +1254,7 @@
       const done = state.checklist.filter(c => c.done).length;
       const pct = state.checklist.length ? Math.round((done / state.checklist.length) * 100) : 0;
       if (!state.checklist.length) {
-        ck.innerHTML = `<div class="card"><div class="empty-box"><strong>Checklist vacío</strong>Pulsa <b>Cargar checklist base</b> para obtener una lista sugerida hacia el 19 de marzo de 2027.</div></div>`;
+        ck.innerHTML = `<div class="card"><div class="empty-box"><strong>Checklist vacío</strong>Pulsa <b>Cargar checklist base</b> para obtener una lista sugerida hacia el 20 de marzo de 2027.</div></div>`;
         return;
       }
       ck.innerHTML = `
@@ -1296,11 +1355,26 @@
   // ---------- BUDGET ----------
   function renderBudget() {
     const bt = budgetTotals();
+    const uc = unitCostStats();
     document.getElementById('budget-kpis').innerHTML = `
       <div class="kpi-card"><div class="kpi-label">Presupuesto objetivo</div><div class="kpi-value tabular truncate" style="font-size:22px;">${esc(fmtMoney(bt.totalBudget))}</div><div class="kpi-sub">${bt.totalBudget > 0 ? 'Disponible: ' + esc(fmtMoney(bt.totalBudget - bt.actual)) : 'Configúralo en Ajustes'}</div></div>
       <div class="kpi-card"><div class="kpi-label">Gasto real / acordado</div><div class="kpi-value tabular truncate" style="font-size:22px;">${esc(fmtMoney(bt.actual))}</div><div class="kpi-sub tabular">Estimado: ${esc(fmtMoney(bt.estimated))}</div></div>
       <div class="kpi-card"><div class="kpi-label">Ya pagado</div><div class="kpi-value tabular truncate" style="font-size:22px;color:var(--success);">${esc(fmtMoney(bt.paid))}</div><div class="kpi-sub tabular">${state.payments.filter(p => p.status === 'pagado').length} abono(s)</div></div>
       <div class="kpi-card"><div class="kpi-label">Saldo pendiente</div><div class="kpi-value tabular truncate" style="font-size:22px;color:var(--warning);">${esc(fmtMoney(bt.pending))}</div><div class="kpi-sub tabular">Programado: ${esc(fmtMoney(bt.scheduled))}</div></div>
+    `;
+
+    document.getElementById('budget-unit-cost-card').innerHTML = `
+      <div>
+        <div style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--olive);">Costo unitario por invitado (${esc(uc.baseLabel)})</div>
+        <div style="font-size:12.5px;color:var(--ink-muted);margin-top:2px;">
+          Gastos compartidos: <strong class="tabular">${esc(fmtMoney(uc.sharedCost))}</strong> ÷ <strong class="tabular">${uc.baseCount}</strong> invitados en ${esc(uc.baseLabel)}
+          ${uc.individualCount ? ` · Excluye ${uc.individualCount} gasto(s) individuales (${esc(fmtMoney(uc.individualCost))})` : ''}
+        </div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-family:var(--font-display);font-size:30px;font-weight:700;color:var(--burgundy);line-height:1;" class="tabular">${uc.baseCount > 0 ? esc(fmtMoney(uc.unitCost)) : '—'}</div>
+        <div style="font-size:11.5px;color:var(--ink-muted);">por persona</div>
+      </div>
     `;
 
     document.querySelectorAll('[data-budget-view]').forEach(b => b.classList.toggle('active', b.dataset.budgetView === budgetView));
@@ -1328,6 +1402,7 @@
     document.getElementById('expenses-empty').classList.toggle('hidden', expList.length > 0);
     document.getElementById('expenses-tbody').innerHTML = expList.map(e => {
       const st = expenseStats(e.id);
+      const applies = e.perGuest !== false;
       return `<tr>
         <td><div style="font-weight:600;">${esc(e.vendor)}</div><div style="font-size:12px;color:var(--ink-muted);">${esc(e.concept)}</div></td>
         <td style="font-size:12.5px;color:var(--ink-muted);">${esc(e.category)}</td>
@@ -1335,6 +1410,7 @@
         <td class="num" style="font-weight:600;">${esc(fmtMoney(st.cost))}</td>
         <td class="num" style="color:var(--success);font-weight:600;">${esc(fmtMoney(st.paid))}</td>
         <td class="num">${esc(fmtMoney(st.balance))}</td>
+        <td><button type="button" style="border:none;background:none;padding:0;cursor:pointer;" data-toggle-per-guest="${e.id}" title="Clic para incluir o excluir del costo por invitado">${applies ? '<span class="badge badge-olive">Aplica</span>' : '<span class="badge badge-neutral">Individual</span>'}</button></td>
         <td>${budgetBadge(st.status)}</td>
         <td class="actions">
           <button class="btn btn-olive btn-sm" data-pay-exp="${e.id}" type="button">+ Abono</button>
@@ -1376,6 +1452,10 @@
           <div><label class="field-label">Presupuesto estimado</label><input name="estimated" type="number" min="0" step="any" class="field tabular" value="${eObj?.estimated ?? 0}" /></div>
           <div><label class="field-label">Valor real / acordado</label><input name="actual" type="number" min="0" step="any" class="field tabular" value="${eObj?.actual ?? 0}" /></div>
         </div>
+        <label class="check-line">
+          <input name="perGuest" type="checkbox" ${eObj?.perGuest !== false ? 'checked' : ''} />
+          <span>Incluir en el <strong>costo por invitado (Fase 120)</strong> <span style="color:var(--ink-muted);">(desmarcar para gastos individuales como traje o vestido)</span></span>
+        </label>
         <div><label class="field-label">Notas</label><textarea name="notes" rows="2" class="field">${esc(eObj?.notes || '')}</textarea></div>
         <div class="modal-foot">
           <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-close').click()">Cancelar</button>
@@ -1386,7 +1466,15 @@
       body.querySelector('#f-exp').addEventListener('submit', async e => {
         e.preventDefault();
         const fd = new FormData(e.target);
-        const payload = { vendor: fd.get('vendor').trim(), category: fd.get('category'), concept: fd.get('concept').trim(), estimated: Number(fd.get('estimated')) || 0, actual: Number(fd.get('actual')) || 0, notes: fd.get('notes').trim() };
+        const payload = {
+          vendor: fd.get('vendor').trim(),
+          category: fd.get('category'),
+          concept: fd.get('concept').trim(),
+          estimated: Number(fd.get('estimated')) || 0,
+          actual: Number(fd.get('actual')) || 0,
+          perGuest: body.querySelector('input[name="perGuest"]').checked,
+          notes: fd.get('notes').trim()
+        };
         if (eObj) await api(`/api/expenses/${eObj.id}`, { method: 'PUT', body: JSON.stringify(payload) });
         else await api('/api/expenses', { method: 'POST', body: JSON.stringify(payload) });
         closeModal(); await loadState(true); toast('Gasto guardado');
@@ -1658,6 +1746,14 @@
     if (b.dataset.delCk) return confirmModal('Eliminar tarea', '¿Eliminar esta tarea?', 'Eliminar', async () => { await api(`/api/checklist/${b.dataset.delCk}`, { method: 'DELETE' }); return loadState(true); });
     if (b.dataset.editExp) return openExpenseModal(b.dataset.editExp);
     if (b.dataset.delExp) return confirmModal('Eliminar gasto', '¿Eliminar este gasto y sus abonos?', 'Eliminar', async () => { await api(`/api/expenses/${b.dataset.delExp}`, { method: 'DELETE' }); await loadState(true); toast('Eliminado'); });
+    if (b.dataset.togglePerGuest) {
+      const exp = state.expenses.find(x => x.id === b.dataset.togglePerGuest); if (!exp) return;
+      const next = exp.perGuest === false;
+      await api(`/api/expenses/${exp.id}`, { method: 'PUT', body: JSON.stringify({ ...exp, perGuest: next }) });
+      await loadState(true);
+      toast(next ? 'Incluido en costo por invitado' : 'Marcado como gasto individual');
+      return;
+    }
     if (b.dataset.payExp) return openPaymentModal(null, b.dataset.payExp);
     if (b.dataset.editPay) return openPaymentModal(b.dataset.editPay, null);
     if (b.dataset.delPay) return confirmModal('Eliminar pago', '¿Eliminar este abono?', 'Eliminar', async () => { await api(`/api/payments/${b.dataset.delPay}`, { method: 'DELETE' }); await loadState(true); toast('Eliminado'); });
@@ -1676,6 +1772,11 @@
   });
 
   window.addEventListener('resize', () => { if (activeTab === 'venue3d') { resize3D(); draw3D(); } });
+  setInterval(() => {
+    if (!state) return;
+    renderHeader();
+    if (activeTab === 'overview') renderOverview();
+  }, 60000);
 
   // Bootstrap
   (async () => {

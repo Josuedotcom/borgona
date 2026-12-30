@@ -161,7 +161,21 @@ def import_backup(payload: ImportPayload) -> dict[str, Any]:
     for g in payload.guests:
         stmts.append((
             "INSERT INTO guests (id, name, party_size, grp, origin, phase, city, relation, rsvp, diet, phone, notes, table_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [g.get("id") or _new_id("g"), g["name"], int(g.get("partySize", 1)), g.get("group", "Amigos"), g.get("origin", ""), g.get("phase", "150"), g.get("city", ""), g.get("relation", ""), g.get("rsvp", "pendiente"), g.get("diet", "Estándar"), g.get("phone", ""), g.get("notes", ""), g.get("tableId") or None],
+            [
+                g.get("id") or _new_id("g"),
+                " ".join(str(g["name"]).split()).upper(),
+                int(g.get("partySize", 1)),
+                g.get("group", "Amigos"),
+                " ".join(str(g.get("origin", "")).split()).upper(),
+                g.get("phase", "150"),
+                " ".join(str(g.get("city", "")).split()).upper(),
+                g.get("relation", ""),
+                g.get("rsvp", "pendiente"),
+                g.get("diet", "Estándar"),
+                g.get("phone", ""),
+                g.get("notes", ""),
+                g.get("tableId") or None,
+            ],
         ))
     for tm in payload.timeline:
         stmts.append((
@@ -175,8 +189,8 @@ def import_backup(payload: ImportPayload) -> dict[str, Any]:
         ))
     for e in payload.expenses:
         stmts.append((
-            "INSERT INTO expenses (id, category, vendor, concept, estimated, actual, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [e.get("id") or _new_id("e"), e.get("category", "Otros"), e["vendor"], e["concept"], float(e.get("estimated", 0)), float(e.get("actual", 0)), e.get("notes", "")],
+            "INSERT INTO expenses (id, category, vendor, concept, estimated, actual, per_guest, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [e.get("id") or _new_id("e"), e.get("category", "Otros"), e["vendor"], e["concept"], float(e.get("estimated", 0)), float(e.get("actual", 0)), 1 if e.get("perGuest", True) else 0, e.get("notes", "")],
         ))
     for p in payload.payments:
         stmts.append((
@@ -208,23 +222,47 @@ def create_guest(data: GuestIn) -> dict[str, Any]:
     db.ensure_initialized()
     gid = _new_id("g")
     table_id = None if data.rsvp == "declinado" else (data.tableId or None)
+    name_up = " ".join(data.name.split()).upper()
+    origin_up = " ".join(data.origin.split()).upper()
+    city_up = " ".join(data.city.split()).upper()
+    phase_clean = data.phase.strip() or "150"
     db.execute(
         "INSERT INTO guests (id, name, party_size, grp, origin, phase, city, relation, rsvp, diet, phone, notes, table_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [gid, data.name.strip(), data.partySize, data.group, data.origin.strip(), data.phase.strip() or "150", data.city.strip(), data.relation.strip(), data.rsvp, data.diet, data.phone.strip(), data.notes.strip(), table_id],
+        [gid, name_up, data.partySize, data.group, origin_up, phase_clean, city_up, data.relation.strip(), data.rsvp, data.diet, data.phone.strip(), data.notes.strip(), table_id],
     )
-    return {"id": gid, **data.model_dump(), "tableId": table_id}
+    return {
+        "id": gid,
+        **data.model_dump(),
+        "name": name_up,
+        "origin": origin_up,
+        "city": city_up,
+        "phase": phase_clean,
+        "tableId": table_id,
+    }
 
 
 @app.put("/api/guests/{guest_id}", dependencies=[Depends(require_auth)])
 def update_guest(guest_id: str, data: GuestIn) -> dict[str, Any]:
     db.ensure_initialized()
     table_id = None if data.rsvp == "declinado" else (data.tableId or None)
+    name_up = " ".join(data.name.split()).upper()
+    origin_up = " ".join(data.origin.split()).upper()
+    city_up = " ".join(data.city.split()).upper()
+    phase_clean = data.phase.strip() or "150"
     db.execute(
         """UPDATE guests SET name=?, party_size=?, grp=?, origin=?, phase=?, city=?, relation=?, rsvp=?, diet=?, phone=?, notes=?, table_id=?
            WHERE id=?""",
-        [data.name.strip(), data.partySize, data.group, data.origin.strip(), data.phase.strip() or "150", data.city.strip(), data.relation.strip(), data.rsvp, data.diet, data.phone.strip(), data.notes.strip(), table_id, guest_id],
+        [name_up, data.partySize, data.group, origin_up, phase_clean, city_up, data.relation.strip(), data.rsvp, data.diet, data.phone.strip(), data.notes.strip(), table_id, guest_id],
     )
-    return {"id": guest_id, **data.model_dump(), "tableId": table_id}
+    return {
+        "id": guest_id,
+        **data.model_dump(),
+        "name": name_up,
+        "origin": origin_up,
+        "city": city_up,
+        "phase": phase_clean,
+        "tableId": table_id,
+    }
 
 
 @app.delete("/api/guests/{guest_id}", dependencies=[Depends(require_auth)])
@@ -369,8 +407,8 @@ def create_expense(data: ExpenseIn) -> dict[str, Any]:
     db.ensure_initialized()
     eid = _new_id("e")
     db.execute(
-        "INSERT INTO expenses (id, category, vendor, concept, estimated, actual, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [eid, data.category, data.vendor.strip(), data.concept.strip(), data.estimated, data.actual, data.notes.strip()],
+        "INSERT INTO expenses (id, category, vendor, concept, estimated, actual, per_guest, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [eid, data.category, data.vendor.strip(), data.concept.strip(), data.estimated, data.actual, 1 if data.perGuest else 0, data.notes.strip()],
     )
     return {"id": eid, **data.model_dump()}
 
@@ -379,8 +417,8 @@ def create_expense(data: ExpenseIn) -> dict[str, Any]:
 def update_expense(expense_id: str, data: ExpenseIn) -> dict[str, Any]:
     db.ensure_initialized()
     db.execute(
-        "UPDATE expenses SET category=?, vendor=?, concept=?, estimated=?, actual=?, notes=? WHERE id=?",
-        [data.category, data.vendor.strip(), data.concept.strip(), data.estimated, data.actual, data.notes.strip(), expense_id],
+        "UPDATE expenses SET category=?, vendor=?, concept=?, estimated=?, actual=?, per_guest=?, notes=? WHERE id=?",
+        [data.category, data.vendor.strip(), data.concept.strip(), data.estimated, data.actual, 1 if data.perGuest else 0, data.notes.strip(), expense_id],
     )
     return {"id": expense_id, **data.model_dump()}
 

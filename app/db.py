@@ -100,6 +100,7 @@ SCHEMA_STATEMENTS = [
         concept TEXT NOT NULL,
         estimated REAL NOT NULL DEFAULT 0,
         actual REAL NOT NULL DEFAULT 0,
+        per_guest INTEGER NOT NULL DEFAULT 1,
         notes TEXT NOT NULL DEFAULT ''
     )
     """,
@@ -247,6 +248,10 @@ class Database:
         ]:
             if col not in existing_cols:
                 alter_stmts.append((f"ALTER TABLE guests ADD COLUMN {col} {ddl}", []))
+        exp_cols_rows = self.execute("PRAGMA table_info(expenses)")
+        exp_existing_cols = {r.get("name") for r in exp_cols_rows}
+        if "per_guest" not in exp_existing_cols:
+            alter_stmts.append(("ALTER TABLE expenses ADD COLUMN per_guest INTEGER NOT NULL DEFAULT 1", []))
         if alter_stmts:
             self.execute_batch(alter_stmts)
 
@@ -299,6 +304,26 @@ class Database:
                     ))
             guest_stmts.append(("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('initial_guests_loaded', '1')", []))
             self.execute_batch(guest_stmts)
+
+        # One-time migration: update wedding date 2027-03-19 -> 2027-03-20
+        if not self.execute("SELECT value FROM app_meta WHERE key = 'date_fix_2027_03_20'"):
+            self.execute_batch([
+                ("UPDATE settings SET date = '2027-03-20' WHERE id = 1 AND date = '2027-03-19'", []),
+                ("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('date_fix_2027_03_20', '1')", []),
+            ])
+
+        # One-time migration: homogenize all existing guest names & cities to UPPERCASE
+        if not self.execute("SELECT value FROM app_meta WHERE key = 'guests_uppercase_v1'"):
+            rows = self.execute("SELECT id, name, city, origin FROM guests")
+            up_stmts: list[tuple[str, list[Any]]] = []
+            for r in rows:
+                n_up = " ".join((r.get("name") or "").split()).upper()
+                c_up = " ".join((r.get("city") or "").split()).upper()
+                o_up = " ".join((r.get("origin") or "").split()).upper()
+                if n_up != r.get("name") or c_up != (r.get("city") or "") or o_up != (r.get("origin") or ""):
+                    up_stmts.append(("UPDATE guests SET name=?, city=?, origin=? WHERE id=?", [n_up, c_up, o_up, r["id"]]))
+            up_stmts.append(("INSERT OR REPLACE INTO app_meta (key, value) VALUES ('guests_uppercase_v1', '1')", []))
+            self.execute_batch(up_stmts)
 
         self._initialized = True
 
@@ -404,6 +429,7 @@ class Database:
                     "concept": r["concept"],
                     "estimated": float(r.get("estimated") or 0),
                     "actual": float(r.get("actual") or 0),
+                    "perGuest": bool(r.get("per_guest", 1)),
                     "notes": r.get("notes") or "",
                 }
                 for r in e_rows

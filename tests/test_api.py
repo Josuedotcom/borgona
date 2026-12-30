@@ -30,10 +30,11 @@ def test_seed_real_wedding_data(client):
 
     st = client.get("/api/state").json()
     assert st["settings"]["couple"] == "Josué & Sara"
-    assert st["settings"]["date"] == "2027-03-19"
+    assert st["settings"]["date"] == "2027-03-20"
     assert "Heliconias" in st["settings"]["venue"]
     assert st["settings"]["estimatedGuests"] == 120
     assert len(st["guests"]) == 168
+    assert all(g["name"] == g["name"].upper() for g in st["guests"])
     assert sum(1 for g in st["guests"] if g["phase"] == "120") == 63
     assert sum(1 for g in st["guests"] if g["phase"] == "150") == 105
     eva = [g for g in st["guests"] if g["name"] == "EVA PARTENIDA"]
@@ -48,16 +49,16 @@ def test_seed_real_wedding_data(client):
 def test_crud_flow(client):
     initial_count = len(client.get("/api/state").json()["guests"])
 
-    # Create guest and assign to Mesa 1
+    # Create guest in lowercase and verify normalization + Mesa 1 assignment
     g = client.post(
         "/api/guests",
         json={
-            "name": "Familia Ejemplo",
+            "name": "familia ejemplo",
             "partySize": 3,
             "group": "Familia Novia",
-            "origin": "SARA",
+            "origin": "sara",
             "phase": "150",
-            "city": "CERETÉ",
+            "city": "cereté",
             "relation": "Familia",
             "rsvp": "confirmado",
             "diet": "Estándar",
@@ -67,6 +68,8 @@ def test_crud_flow(client):
         },
     )
     assert g.status_code == 200
+    assert g.json()["name"] == "FAMILIA EJEMPLO"
+    assert g.json()["city"] == "CERETÉ"
     gid = g.json()["id"]
 
     # Move guest phase 150 -> 120
@@ -90,19 +93,21 @@ def test_crud_flow(client):
     assert upd.status_code == 200
     assert upd.json()["phase"] == "120"
 
-    # Create expense and payment
+    # Create individual expense (perGuest=False) and payment
     e = client.post(
         "/api/expenses",
         json={
-            "category": "Lugar",
-            "vendor": "Finca Heliconias",
-            "concept": "Separación fecha",
-            "estimated": 10000000,
-            "actual": 10000000,
+            "category": "Vestuario",
+            "vendor": "Sastrería",
+            "concept": "Traje novio",
+            "estimated": 2000000,
+            "actual": 2000000,
+            "perGuest": False,
             "notes": "",
         },
     )
     assert e.status_code == 200
+    assert e.json()["perGuest"] is False
     eid = e.json()["id"]
 
     p = client.post(

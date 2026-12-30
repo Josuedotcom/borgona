@@ -3,7 +3,7 @@ ROOM_HEIGHT = 18.0
 
 DEFAULT_SETTINGS = {
     "couple": "Josué & Sara",
-    "date": "2027-03-19",
+    "date": "2027-03-20",
     "time": "16:00",
     "venue": "Finca de eventos Heliconias, Cereté, Córdoba",
     "currency": "COP",
@@ -58,5 +58,5 @@ CHECKLIST_TEMPLATE = [
     {"id": "ck_tpl_5", "phase": "1 mes antes", "title": "Enviar invitaciones y activar confirmaciones RSVP", "owner": "Ambos", "priority": "alta", "done": False, "dueDate": "2027-02-15", "notes": "Fecha límite de confirmación: 10 días antes."},
     {"id": "ck_tpl_6", "phase": "1 mes antes", "title": "Cerrar distribución final de las 12 mesas en el plano", "owner": "Ambos", "priority": "alta", "done": False, "dueDate": "2027-03-05", "notes": "Imprimir seating chart y habladores."},
     {"id": "ck_tpl_7", "phase": "Semana final", "title": "Reunión técnica con DJ, fotografía y protocolo", "owner": "Josué", "priority": "media", "done": False, "dueDate": "2027-03-12", "notes": "Repasar cronograma minuto a minuto."},
-    {"id": "ck_tpl_8", "phase": "Día anterior", "title": "Revisar saldos finales y kit de emergencia", "owner": "Ambos", "priority": "alta", "done": False, "dueDate": "2027-03-18", "notes": "Verificar comprobantes de pago."},
+    {"id": "ck_tpl_8", "phase": "Día anterior", "title": "Revisar saldos finales y kit de emergencia", "owner": "Ambos", "priority": "alta", "done": False, "dueDate": "2027-03-19", "notes": "Verificar comprobantes de pago."},
 ]

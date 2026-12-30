@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Josué &amp; Sara — Organizador de Boda</title>
-  <meta name="description" content="Organizador integral de boda para Josué y Sara en Finca de eventos Heliconias, Cereté, Córdoba (19 de marzo de 2027)." />
+  <meta name="description" content="Organizador integral de boda para Josué y Sara en Finca de eventos Heliconias, Cereté, Córdoba (20 de marzo de 2027)." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -20,7 +20,7 @@
         <span style="background:#cebea8"></span>
       </div>
       <h1 class="lock-title">Josué &amp; Sara</h1>
-      <p class="lock-sub">19 de marzo de 2027 · Finca de eventos Heliconias<br />Ingresa el PIN compartido para cargar y editar la boda.</p>
+      <p class="lock-sub">20 de marzo de 2027 · Finca de eventos Heliconias<br />Ingresa el PIN compartido para cargar y editar la boda.</p>
       <form id="form-login" style="display:flex;flex-direction:column;gap:10px;">
         <input id="login-pin" type="password" class="field" placeholder="Ingresa el PIN" autocomplete="current-password" inputmode="text" required style="text-align:center;font-size:16px;letter-spacing:0.15em;" />
         <button id="btn-login-submit" type="submit" class="btn btn-primary" style="padding:10px 16px;font-size:13.5px;">Entrar al organizador</button>
@@ -42,10 +42,10 @@
           <div class="brand-kicker">Organizador de Boda · Borgoña</div>
           <div class="brand-title-row">
             <h1 id="hdr-couple" class="brand-title">Josué &amp; Sara</h1>
-            <span id="hdr-countdown" class="badge badge-burgundy tabular">Calculando...</span>
+            <span id="hdr-countdown" class="countdown-pill tabular">Calculando...</span>
             <span id="hdr-db-badge" class="badge badge-olive">SQLite</span>
           </div>
-          <p id="hdr-meta" class="brand-meta">Finca de eventos Heliconias, Cereté, Córdoba · 19 mar 2027</p>
+          <p id="hdr-meta" class="brand-meta">Finca de eventos Heliconias, Cereté, Córdoba · 20 mar 2027</p>
         </div>
         <div class="topbar-actions">
           <button id="btn-refresh" class="btn btn-secondary" type="button" title="Recargar datos desde la base de datos">Sincronizar</button>
@@ -73,6 +73,7 @@
     <main class="main">
       <!-- ==================== OVERVIEW ==================== -->
       <section id="tab-overview" class="section">
+        <div id="overview-countdown-banner" class="countdown-banner"></div>
         <div id="overview-kpis" class="kpi-grid"></div>
 
         <div class="grid-2">
@@ -382,6 +383,7 @@
       <!-- ==================== BUDGET ==================== -->
       <section id="tab-budget" class="section hidden">
         <div id="budget-kpis" class="kpi-grid"></div>
+        <div id="budget-unit-cost-card" class="unit-cost-card"></div>
 
         <div class="section-toolbar">
           <div class="pill-group">
@@ -416,6 +418,7 @@
                   <th class="num">Real</th>
                   <th class="num">Pagado</th>
                   <th class="num">Saldo</th>
+                  <th>Por invitado</th>
                   <th>Estado</th>
                   <th class="actions">Acciones</th>
                 </tr>

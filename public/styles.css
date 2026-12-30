@@ -158,6 +158,70 @@ html, body {
   color: var(--ink-muted);
   margin: 4px 0 0;
 }
+.countdown-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--burgundy);
+  color: #f9f3eb;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 8px rgba(69, 20, 20, 0.22);
+}
+.countdown-banner {
+  background: linear-gradient(135deg, #451414 0%, #5a1c1d 55%, #423c23 100%);
+  color: #f9f3eb;
+  border-radius: var(--radius);
+  padding: 18px 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-shadow: var(--shadow-md);
+}
+.countdown-digits {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cd-unit {
+  background: rgba(252, 249, 244, 0.12);
+  border: 1px solid rgba(206, 190, 168, 0.28);
+  border-radius: 10px;
+  padding: 8px 14px;
+  text-align: center;
+  min-width: 72px;
+}
+.cd-num {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  color: #f9f3eb;
+}
+.cd-lbl {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #cebea8;
+  margin-top: 3px;
+}
+.unit-cost-card {
+  background: linear-gradient(90deg, rgba(66, 60, 35, 0.08) 0%, rgba(69, 20, 20, 0.06) 100%);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--burgundy);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .topbar-actions {
   display: flex;
   flex-wrap: wrap;

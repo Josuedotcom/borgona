@@ -79,6 +79,7 @@ class ExpenseIn(BaseModel):
     concept: str = Field(..., min_length=1)
     estimated: float = Field(0, ge=0)
     actual: float = Field(0, ge=0)
+    perGuest: bool = True
     notes: str = ""
 
 
