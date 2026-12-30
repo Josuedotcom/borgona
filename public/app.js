@@ -1223,32 +1223,123 @@
     }
   }
 
-  // ---------- SCHEDULE ----------
+  // ---------- SCHEDULE (12h + Submomentos + Horas Imantadas + Descansos) ----------
+  function toMinutes(hhmm) {
+    const [h, m] = String(hhmm || '16:00').split(':').map(Number);
+    return ((h || 0) * 60 + (m || 0) + 1440) % 1440;
+  }
+
+  function fromMinutes(totalMin) {
+    const m = ((Math.round(totalMin) % 1440) + 1440) % 1440;
+    const hh = String(Math.floor(m / 60)).padStart(2, '0');
+    const mm = String(m % 60).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+
+  function fmtTime12(hhmm) {
+    const mins = toMinutes(hhmm);
+    const h24 = Math.floor(mins / 60);
+    const m = String(mins % 60).padStart(2, '0');
+    const ampm = h24 >= 12 ? 'p. m.' : 'a. m.';
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    return `${h12}:${m} ${ampm}`;
+  }
+
+  function splitTime12(hhmm) {
+    const mins = toMinutes(hhmm);
+    const h24 = Math.floor(mins / 60);
+    const min = mins % 60;
+    return {
+      h12: h24 % 12 === 0 ? 12 : h24 % 12,
+      min,
+      ampm: h24 >= 12 ? 'PM' : 'AM'
+    };
+  }
+
+  function joinTime12(h12, min, ampm) {
+    let h = parseInt(h12, 10) || 12;
+    const m = Math.max(0, Math.min(59, parseInt(min, 10) || 0));
+    if (ampm === 'PM' && h < 12) h += 12;
+    if (ampm === 'AM' && h === 12) h = 0;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+
+  function sortedTimeline() {
+    return [...state.timeline].sort((a, b) => toMinutes(a.time) - toMinutes(b.time));
+  }
+
   function renderSchedule() {
     document.querySelectorAll('[data-sched-view]').forEach(b => b.classList.toggle('active', b.dataset.schedView === scheduleView));
     const tl = document.getElementById('schedule-timeline-panel');
     const ck = document.getElementById('schedule-checklist-panel');
-    tl.classList.toggle('hidden', scheduleView !== 'timeline');
-    ck.classList.toggle('hidden', scheduleView !== 'checklist');
-    document.getElementById('btn-add-schedule').textContent = scheduleView === 'timeline' ? '+ Nuevo momento' : '+ Nueva tarea';
-    document.getElementById('btn-load-template').textContent = scheduleView === 'timeline' ? 'Cargar plantilla del día' : 'Cargar checklist base';
+    const isTl = scheduleView === 'timeline';
+    tl.classList.toggle('hidden', !isTl);
+    ck.classList.toggle('hidden', isTl);
+    document.getElementById('magnet-wrap').classList.toggle('hidden', !isTl);
+    document.getElementById('btn-chain-timeline').classList.toggle('hidden', !isTl);
+    document.getElementById('btn-add-break').classList.toggle('hidden', !isTl);
+    document.getElementById('btn-add-schedule').textContent = isTl ? '+ Nuevo momento' : '+ Nueva tarea';
+    document.getElementById('btn-load-template').textContent = isTl ? 'Cargar plantilla del día' : 'Cargar checklist base';
 
-    if (scheduleView === 'timeline') {
-      const sorted = [...state.timeline].sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+    if (isTl) {
+      const sorted = sortedTimeline();
       tl.innerHTML = sorted.length
-        ? `<div class="list-divide">${sorted.map(i => `<div class="tl-row">
-            <div class="tl-time"><div class="tl-hour tabular">${esc(i.time)}</div><div class="tl-dur tabular">${i.duration} min</div></div>
-            <div class="tl-body">
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><strong>${esc(i.title)}</strong><span class="badge badge-olive">${esc(i.category)}</span></div>
-              <div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">${esc(i.location || 'Finca Heliconias')} · Resp: ${esc(i.owner || 'Sin asignar')}</div>
-              ${i.notes ? `<div style="font-size:12.5px;margin-top:3px;">${esc(i.notes)}</div>` : ''}
-            </div>
-            <div style="display:flex;gap:6px;">
-              <button class="btn btn-secondary btn-sm" data-edit-tl="${i.id}" type="button">Editar</button>
-              <button class="btn btn-danger btn-sm" data-del-tl="${i.id}" type="button">Borrar</button>
-            </div>
-          </div>`).join('')}</div>`
-        : `<div class="empty-box"><strong>Tu cronograma del día está vacío</strong>Pulsa <b>Cargar plantilla del día</b> para empezar con una base editable para Finca Heliconias, o agrega tus propios momentos.</div>`;
+        ? `<div class="list-divide">${sorted.map((i, idx) => {
+            const startMin = toMinutes(i.time);
+            const endTime = fromMinutes(startMin + (Number(i.duration) || 30));
+            const isBreak = i.itemType === 'break' || i.category === 'Descanso / Preparación';
+            const subs = Array.isArray(i.submoments) ? i.submoments : [];
+            let subCursor = startMin;
+            const subsHtml = subs.length
+              ? `<div class="submoments-list">
+                  ${subs.map(sm => {
+                    const smStart = fromMinutes(subCursor);
+                    const smDur = Number(sm.duration) || 10;
+                    const smEnd = fromMinutes(subCursor + smDur);
+                    subCursor += smDur;
+                    return `
+                      <div class="submoment-item">
+                        <div style="min-width:0;flex:1;">
+                          <span class="tabular" style="font-weight:600;color:var(--burgundy);">${esc(fmtTime12(smStart))} – ${esc(fmtTime12(smEnd))}</span>
+                          <span style="margin-left:6px;font-weight:500;">${esc(sm.title)}</span>
+                          <span style="color:var(--ink-muted);font-size:12px;"> · ${smDur} min${sm.owner ? ' · ' + esc(sm.owner) : ''}</span>
+                        </div>
+                        <div style="display:flex;gap:4px;">
+                          <button class="btn btn-secondary btn-sm" data-edit-sub="${i.id}:${sm.id}" type="button">Editar</button>
+                          <button class="btn btn-danger btn-sm" data-del-sub="${i.id}:${sm.id}" type="button">×</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>`
+              : '';
+            const gapNext = idx < sorted.length - 1 ? toMinutes(sorted[idx + 1].time) - (startMin + (Number(i.duration) || 30)) : 0;
+            return `
+              <div class="tl-row ${isBreak ? 'tl-row-break' : ''}">
+                <div class="tl-time">
+                  <div class="tl-hour tabular">${esc(fmtTime12(i.time))}</div>
+                  <div class="tl-end tabular">hasta ${esc(fmtTime12(endTime))}</div>
+                  <div class="tl-dur tabular">${i.duration} min</div>
+                </div>
+                <div class="tl-body">
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <strong>${esc(i.title)}</strong>
+                    <span class="badge ${isBreak ? 'badge-warning' : 'badge-olive'}">${isBreak ? 'Descanso / Prep.' : esc(i.category)}</span>
+                    ${gapNext > 0 ? `<span class="badge badge-neutral tabular">+${gapNext} min libres después</span>` : ''}
+                  </div>
+                  <div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">${esc(i.location || 'Finca Heliconias')}${i.owner ? ' · Resp: ' + esc(i.owner) : ''}</div>
+                  ${i.notes ? `<div style="font-size:12.5px;margin-top:3px;">${esc(i.notes)}</div>` : ''}
+                  ${subsHtml}
+                </div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+                  ${!isBreak ? `<button class="btn btn-olive btn-sm" data-add-sub="${i.id}" type="button">+ Submomento</button>` : ''}
+                  <button class="btn btn-secondary btn-sm" data-edit-tl="${i.id}" type="button">Editar</button>
+                  <button class="btn btn-danger btn-sm" data-del-tl="${i.id}" type="button">Borrar</button>
+                </div>
+              </div>
+            `;
+          }).join('')}</div>`
+        : `<div class="empty-box"><strong>Tu cronograma del día está vacío</strong>Pulsa <b>Cargar plantilla del día</b> para empezar con una base editable para Finca Heliconias (incluye submomentos y descanso), o agrega tus propios momentos.</div>`;
     } else {
       const phases = ['6+ meses antes', '3-5 meses', '1 mes antes', 'Semana final', 'Día anterior'];
       const done = state.checklist.filter(c => c.done).length;
@@ -1289,34 +1380,181 @@
     }
   }
 
-  function openTimelineModal(id) {
+  function openTimelineModal(id, forceType = null) {
     const it = id ? state.timeline.find(x => x.id === id) : null;
-    openModal(it ? 'Editar momento' : 'Nuevo momento', `
+    const sorted = sortedTimeline();
+    const last = sorted[sorted.length - 1];
+    const defaultTime = it?.time || (last ? fromMinutes(toMinutes(last.time) + (Number(last.duration) || 30)) : '16:00');
+    const t12 = splitTime12(defaultTime);
+    const itemType = forceType || it?.itemType || 'moment';
+    const isBreak = itemType === 'break';
+    const magnetOn = document.getElementById('toggle-magnet')?.checked;
+
+    const hourOpts = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(h => `<option value="${h}" ${t12.h12 === h ? 'selected' : ''}>${h}</option>`).join('');
+    const minOpts = Array.from({ length: 60 }, (_, m) => `<option value="${m}" ${t12.min === m ? 'selected' : ''}>${String(m).padStart(2, '0')}</option>`).join('');
+
+    openModal(it ? 'Editar momento' : (isBreak ? 'Nuevo descanso / preparación' : 'Nuevo momento'), `
       <form id="f-tl" style="display:flex;flex-direction:column;gap:10px;">
         <div class="form-grid-2">
-          <div><label class="field-label">Hora *</label><input name="time" type="time" required class="field" value="${esc(it?.time || '16:00')}" /></div>
-          <div><label class="field-label">Duración (min)</label><input name="duration" type="number" min="5" max="720" class="field" value="${it?.duration || 45}" /></div>
+          <div>
+            <label class="field-label">Tipo</label>
+            <select name="itemType" class="field">
+              <option value="moment" ${!isBreak ? 'selected' : ''}>Momento del evento</option>
+              <option value="break" ${isBreak ? 'selected' : ''}>Descanso / Preparación</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Duración (min)</label>
+            <input name="duration" type="number" min="1" max="720" class="field tabular" value="${it?.duration || (isBreak ? 15 : 45)}" />
+          </div>
         </div>
-        <div><label class="field-label">Actividad *</label><input name="title" required class="field" value="${esc(it?.title || '')}" /></div>
+        <div>
+          <label class="field-label">Hora de inicio (formato 12h) *</label>
+          <div class="time12-group">
+            <select name="h12" class="field tabular">${hourOpts}</select>
+            <select name="m12" class="field tabular">${minOpts}</select>
+            <select name="ampm" class="field"><option value="AM" ${t12.ampm === 'AM' ? 'selected' : ''}>a. m.</option><option value="PM" ${t12.ampm === 'PM' ? 'selected' : ''}>p. m.</option></select>
+          </div>
+        </div>
+        <div><label class="field-label">Actividad *</label><input name="title" required class="field" value="${esc(it?.title || (isBreak ? 'Descanso y preparación' : ''))}" placeholder="Ej. Ceremonia o Retoque novios" /></div>
         <div class="form-grid-2">
-          <div><label class="field-label">Categoría</label><select name="category" class="field">${['Ceremonia', 'Cóctel', 'Recepción', 'Baile', 'Logística', 'Fotos'].map(c => `<option ${it?.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+          <div><label class="field-label">Categoría</label><select name="category" class="field">${['Ceremonia', 'Cóctel', 'Recepción', 'Baile', 'Descanso / Preparación', 'Logística', 'Fotos'].map(c => `<option ${(it?.category || (isBreak ? 'Descanso / Preparación' : 'Recepción')) === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
           <div><label class="field-label">Responsable</label><input name="owner" class="field" value="${esc(it?.owner || '')}" /></div>
         </div>
         <div><label class="field-label">Ubicación</label><input name="location" class="field" value="${esc(it?.location || 'Finca Heliconias')}" /></div>
         <div><label class="field-label">Notas</label><textarea name="notes" rows="2" class="field">${esc(it?.notes || '')}</textarea></div>
+        ${magnetOn ? `<div style="font-size:12px;color:var(--olive);">Horas imantadas activas: los momentos posteriores se ajustarán automáticamente.</div>` : ''}
         <div class="modal-foot">
           <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-close').click()">Cancelar</button>
           <button type="submit" class="btn btn-primary">Guardar</button>
         </div>
       </form>
     `, body => {
+      const typeSel = body.querySelector('select[name="itemType"]');
+      const catSel = body.querySelector('select[name="category"]');
+      typeSel.addEventListener('change', () => {
+        if (typeSel.value === 'break') catSel.value = 'Descanso / Preparación';
+      });
       body.querySelector('#f-tl').addEventListener('submit', async e => {
         e.preventDefault();
         const fd = new FormData(e.target);
-        const payload = { time: fd.get('time'), duration: parseInt(fd.get('duration'), 10) || 30, title: fd.get('title').trim(), category: fd.get('category'), owner: fd.get('owner').trim(), location: fd.get('location').trim(), notes: fd.get('notes').trim() };
-        if (it) await api(`/api/timeline/${it.id}`, { method: 'PUT', body: JSON.stringify(payload) });
-        else await api('/api/timeline', { method: 'POST', body: JSON.stringify(payload) });
-        closeModal(); await loadState(true); toast('Cronograma guardado');
+        const newTime = joinTime12(fd.get('h12'), fd.get('m12'), fd.get('ampm'));
+        const newDur = Math.max(1, parseInt(fd.get('duration'), 10) || 30);
+        const payload = {
+          time: newTime,
+          duration: newDur,
+          title: fd.get('title').trim(),
+          category: fd.get('category'),
+          itemType: fd.get('itemType'),
+          owner: fd.get('owner').trim(),
+          location: fd.get('location').trim(),
+          notes: fd.get('notes').trim(),
+          submoments: it?.submoments || []
+        };
+
+        const magnet = document.getElementById('toggle-magnet')?.checked;
+        if (it) {
+          const oldEnd = toMinutes(it.time) + (Number(it.duration) || 30);
+          const newEnd = toMinutes(newTime) + newDur;
+          const delta = newEnd - oldEnd;
+          if (magnet && delta !== 0) {
+            const ordered = sortedTimeline();
+            const myIdx = ordered.findIndex(x => x.id === it.id);
+            const bulkItems = ordered.map((x, idx) => {
+              if (idx === myIdx) return { id: it.id, ...payload };
+              if (idx > myIdx) {
+                return {
+                  id: x.id,
+                  time: fromMinutes(toMinutes(x.time) + delta),
+                  duration: x.duration,
+                  title: x.title,
+                  category: x.category,
+                  itemType: x.itemType || 'moment',
+                  owner: x.owner || '',
+                  location: x.location || '',
+                  notes: x.notes || '',
+                  submoments: x.submoments || []
+                };
+              }
+              return null;
+            }).filter(Boolean);
+            await api('/api/timeline/bulk', { method: 'PUT', body: JSON.stringify({ items: bulkItems }) });
+          } else {
+            await api(`/api/timeline/${it.id}`, { method: 'PUT', body: JSON.stringify(payload) });
+          }
+        } else {
+          // If inserted before existing events and magnet is on, push later events by newDur
+          if (magnet) {
+            const newStart = toMinutes(newTime);
+            const toShift = sortedTimeline().filter(x => toMinutes(x.time) >= newStart);
+            if (toShift.length) {
+              const bulkItems = toShift.map(x => ({
+                id: x.id,
+                time: fromMinutes(toMinutes(x.time) + newDur),
+                duration: x.duration,
+                title: x.title,
+                category: x.category,
+                itemType: x.itemType || 'moment',
+                owner: x.owner || '',
+                location: x.location || '',
+                notes: x.notes || '',
+                submoments: x.submoments || []
+              }));
+              await api('/api/timeline/bulk', { method: 'PUT', body: JSON.stringify({ items: bulkItems }) });
+            }
+          }
+          await api('/api/timeline', { method: 'POST', body: JSON.stringify(payload) });
+        }
+        closeModal(); await loadState(true); toast('Cronograma actualizado');
+      });
+    });
+  }
+
+  function openSubmomentModal(parentId, subId) {
+    const parent = state.timeline.find(x => x.id === parentId);
+    if (!parent) return;
+    const subs = Array.isArray(parent.submoments) ? [...parent.submoments] : [];
+    const existing = subId ? subs.find(s => s.id === subId) : null;
+    openModal(existing ? 'Editar submomento' : `Nuevo submomento en "${parent.title}"`, `
+      <form id="f-sub" style="display:flex;flex-direction:column;gap:10px;">
+        <div><label class="field-label">Submomento *</label><input name="title" required class="field" value="${esc(existing?.title || '')}" placeholder="Ej. Entrada de los anillos" /></div>
+        <div class="form-grid-2">
+          <div><label class="field-label">Duración (min)</label><input name="duration" type="number" min="1" max="360" class="field tabular" value="${existing?.duration || 10}" /></div>
+          <div><label class="field-label">Responsable</label><input name="owner" class="field" value="${esc(existing?.owner || '')}" placeholder="Protocolo / Música..." /></div>
+        </div>
+        <div><label class="field-label">Notas</label><textarea name="notes" rows="2" class="field">${esc(existing?.notes || '')}</textarea></div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-close').click()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    `, body => {
+      body.querySelector('#f-sub').addEventListener('submit', async e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const item = {
+          id: existing?.id || ('sm_' + Math.random().toString(36).slice(2, 8)),
+          title: fd.get('title').trim(),
+          duration: Math.max(1, parseInt(fd.get('duration'), 10) || 10),
+          owner: fd.get('owner').trim(),
+          notes: fd.get('notes').trim()
+        };
+        const nextSubs = existing ? subs.map(s => (s.id === existing.id ? item : s)) : [...subs, item];
+        await api(`/api/timeline/${parent.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            time: parent.time,
+            duration: parent.duration,
+            title: parent.title,
+            category: parent.category,
+            itemType: parent.itemType || 'moment',
+            owner: parent.owner || '',
+            location: parent.location || '',
+            notes: parent.notes || '',
+            submoments: nextSubs
+          })
+        });
+        closeModal(); await loadState(true); toast('Submomento guardado');
       });
     });
   }
@@ -1638,6 +1876,39 @@
   document.getElementById('btn-add-expense').onclick = () => openExpenseModal(null);
   document.getElementById('btn-add-payment').onclick = () => openPaymentModal(null, null);
   document.getElementById('btn-add-schedule').onclick = () => scheduleView === 'timeline' ? openTimelineModal(null) : openChecklistModal(null);
+  document.getElementById('btn-add-break').onclick = () => openTimelineModal(null, 'break');
+  document.getElementById('btn-chain-timeline').onclick = async () => {
+    const ordered = sortedTimeline();
+    if (ordered.length < 2) { toast('Agrega al menos 2 momentos para encadenar'); return; }
+    let cursor = toMinutes(ordered[0].time) + (Number(ordered[0].duration) || 30);
+    const updates = [];
+    for (let i = 1; i < ordered.length; i++) {
+      const x = ordered[i];
+      const nextTime = fromMinutes(cursor);
+      if (x.time !== nextTime) {
+        updates.push({
+          id: x.id,
+          time: nextTime,
+          duration: x.duration,
+          title: x.title,
+          category: x.category,
+          itemType: x.itemType || 'moment',
+          owner: x.owner || '',
+          location: x.location || '',
+          notes: x.notes || '',
+          submoments: x.submoments || []
+        });
+      }
+      cursor += (Number(x.duration) || 30);
+    }
+    if (updates.length) {
+      await api('/api/timeline/bulk', { method: 'PUT', body: JSON.stringify({ items: updates }) });
+      await loadState(true);
+      toast('Itinerario encadenado en secuencia');
+    } else {
+      toast('El itinerario ya está encadenado');
+    }
+  };
   document.getElementById('btn-load-template').onclick = async () => {
     await api(scheduleView === 'timeline' ? '/api/templates/timeline' : '/api/templates/checklist', { method: 'POST' });
     await loadState(true); toast('Plantilla cargada');
@@ -1739,6 +2010,34 @@
       const g = state.guests.find(x => x.id === b.dataset.unassign); if (!g) return;
       await api(`/api/guests/${g.id}`, { method: 'PUT', body: JSON.stringify({ ...g, tableId: null }) });
       return loadState(true);
+    }
+    if (b.dataset.addSub) return openSubmomentModal(b.dataset.addSub, null);
+    if (b.dataset.editSub) {
+      const [pid, sid] = b.dataset.editSub.split(':');
+      return openSubmomentModal(pid, sid);
+    }
+    if (b.dataset.delSub) {
+      const [pid, sid] = b.dataset.delSub.split(':');
+      const parent = state.timeline.find(x => x.id === pid);
+      if (!parent) return;
+      const nextSubs = (parent.submoments || []).filter(s => s.id !== sid);
+      await api(`/api/timeline/${parent.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          time: parent.time,
+          duration: parent.duration,
+          title: parent.title,
+          category: parent.category,
+          itemType: parent.itemType || 'moment',
+          owner: parent.owner || '',
+          location: parent.location || '',
+          notes: parent.notes || '',
+          submoments: nextSubs
+        })
+      });
+      await loadState(true);
+      toast('Submomento eliminado');
+      return;
     }
     if (b.dataset.editTl) return openTimelineModal(b.dataset.editTl);
     if (b.dataset.delTl) return confirmModal('Eliminar momento', '¿Eliminar este momento?', 'Eliminar', async () => { await api(`/api/timeline/${b.dataset.delTl}`, { method: 'DELETE' }); return loadState(true); });

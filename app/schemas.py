@@ -53,14 +53,32 @@ class FixtureIn(BaseModel):
     h: float = Field(..., gt=0)
 
 
+class SubmomentItem(BaseModel):
+    id: str = ""
+    title: str = Field(..., min_length=1)
+    duration: int = Field(10, ge=1, le=360)
+    owner: str = ""
+    notes: str = ""
+
+
 class TimelineIn(BaseModel):
     time: str = Field(..., min_length=1)
-    duration: int = Field(30, ge=5, le=720)
+    duration: int = Field(30, ge=1, le=720)
     title: str = Field(..., min_length=1)
     category: str = "Recepción"
+    itemType: Literal["moment", "break"] = "moment"
     owner: str = ""
     location: str = ""
     notes: str = ""
+    submoments: list[SubmomentItem] = []
+
+
+class TimelineBulkItem(TimelineIn):
+    id: str = Field(..., min_length=1)
+
+
+class TimelineBulkIn(BaseModel):
+    items: list[TimelineBulkItem]
 
 
 class ChecklistIn(BaseModel):

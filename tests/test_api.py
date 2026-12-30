@@ -124,9 +124,19 @@ def test_crud_flow(client):
     )
     assert p.status_code == 200
 
-    # Templates
+    # Templates (includes submoments & break)
     assert client.post("/api/templates/timeline").status_code == 200
     assert client.post("/api/templates/checklist").status_code == 200
+
+    # Bulk update timeline (magnetic shift)
+    tl_list = client.get("/api/state").json()["timeline"]
+    ceremony = [x for x in tl_list if x["title"] == "Ceremonia"][0]
+    assert len(ceremony["submoments"]) >= 3
+    bulk_res = client.put(
+        "/api/timeline/bulk",
+        json={"items": [{**ceremony, "time": "16:15"}]},
+    )
+    assert bulk_res.status_code == 200
 
     st = client.get("/api/state").json()
     assert len(st["guests"]) == initial_count + 1
@@ -137,6 +147,8 @@ def test_crud_flow(client):
     assert len(st["expenses"]) == 1
     assert len(st["payments"]) == 1
     assert len(st["timeline"]) > 0
+    assert any(x["time"] == "16:15" for x in st["timeline"])
+    assert any(x["itemType"] == "break" for x in st["timeline"])
     assert len(st["checklist"]) > 0
 
     # Delete guest & expense (cascades payments)

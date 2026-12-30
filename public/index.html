@@ -333,8 +333,13 @@
             <button class="pill-btn active" data-sched-view="timeline" type="button">Día de la boda</button>
             <button class="pill-btn" data-sched-view="checklist" type="button">Preparativos (Checklist)</button>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <label id="magnet-wrap" class="check-line" style="margin:0;padding:5px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);">
+              <input id="toggle-magnet" type="checkbox" checked /> Horas imantadas
+            </label>
+            <button id="btn-chain-timeline" class="btn btn-secondary" type="button" title="Ajustar cada momento justo al terminar el anterior">Encadenar todo</button>
             <button id="btn-load-template" class="btn btn-olive" type="button">Cargar plantilla base</button>
+            <button id="btn-add-break" class="btn btn-secondary" type="button">+ Descanso / Prep.</button>
             <button id="btn-add-schedule" class="btn btn-primary" type="button">+ Nuevo momento</button>
           </div>
         </div>

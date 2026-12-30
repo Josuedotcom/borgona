@@ -684,16 +684,48 @@ html, body {
 .tl-row {
   display: flex;
   gap: 14px;
-  padding: 12px 0;
+  padding: 13px 10px;
   align-items: flex-start;
+  border-radius: 10px;
+}
+.tl-row-break {
+  background: rgba(206, 190, 168, 0.22);
+  border: 1px dashed var(--border);
+  margin: 4px 0;
 }
 .tl-time {
-  width: 72px;
+  width: 112px;
   flex-shrink: 0;
 }
-.tl-hour { font-weight: 700; color: var(--burgundy); font-size: 14px; }
-.tl-dur { font-size: 12px; color: var(--ink-muted); }
+.tl-hour { font-weight: 700; color: var(--burgundy); font-size: 13.5px; white-space: nowrap; }
+.tl-end { font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
+.tl-dur { font-size: 12px; color: var(--olive); font-weight: 600; margin-top: 2px; }
 .tl-body { flex: 1; min-width: 0; }
+.submoments-list {
+  margin-top: 10px;
+  padding-left: 12px;
+  border-left: 2px solid var(--cream);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.submoment-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border-soft);
+  font-size: 12.5px;
+}
+.time12-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
 
 /* Modal */
 .modal-backdrop {

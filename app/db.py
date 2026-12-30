@@ -75,9 +75,11 @@ SCHEMA_STATEMENTS = [
         duration INTEGER NOT NULL DEFAULT 30,
         title TEXT NOT NULL,
         category TEXT NOT NULL DEFAULT 'Recepción',
+        item_type TEXT NOT NULL DEFAULT 'moment',
         owner TEXT NOT NULL DEFAULT '',
         location TEXT NOT NULL DEFAULT '',
-        notes TEXT NOT NULL DEFAULT ''
+        notes TEXT NOT NULL DEFAULT '',
+        submoments TEXT NOT NULL DEFAULT '[]'
     )
     """,
     """
@@ -252,6 +254,12 @@ class Database:
         exp_existing_cols = {r.get("name") for r in exp_cols_rows}
         if "per_guest" not in exp_existing_cols:
             alter_stmts.append(("ALTER TABLE expenses ADD COLUMN per_guest INTEGER NOT NULL DEFAULT 1", []))
+        tl_cols_rows = self.execute("PRAGMA table_info(timeline)")
+        tl_existing_cols = {r.get("name") for r in tl_cols_rows}
+        if "item_type" not in tl_existing_cols:
+            alter_stmts.append(("ALTER TABLE timeline ADD COLUMN item_type TEXT NOT NULL DEFAULT 'moment'", []))
+        if "submoments" not in tl_existing_cols:
+            alter_stmts.append(("ALTER TABLE timeline ADD COLUMN submoments TEXT NOT NULL DEFAULT '[]'", []))
         if alter_stmts:
             self.execute_batch(alter_stmts)
 
@@ -402,9 +410,11 @@ class Database:
                     "duration": int(r["duration"] or 30),
                     "title": r["title"],
                     "category": r["category"],
+                    "itemType": r.get("item_type") or "moment",
                     "owner": r.get("owner") or "",
                     "location": r.get("location") or "",
                     "notes": r.get("notes") or "",
+                    "submoments": json.loads(r.get("submoments") or "[]") if isinstance(r.get("submoments"), str) else (r.get("submoments") or []),
                 }
                 for r in tm_rows
             ],

@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import json
 import secrets
 import time
 from typing import Any
@@ -20,6 +21,7 @@ from app.schemas import (
     PaymentIn,
     SettingsIn,
     TableIn,
+    TimelineBulkIn,
     TimelineIn,
 )
 
@@ -179,8 +181,8 @@ def import_backup(payload: ImportPayload) -> dict[str, Any]:
         ))
     for tm in payload.timeline:
         stmts.append((
-            "INSERT INTO timeline (id, time, duration, title, category, owner, location, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            [tm.get("id") or _new_id("tm"), tm["time"], int(tm.get("duration", 30)), tm["title"], tm.get("category", "Recepción"), tm.get("owner", ""), tm.get("location", ""), tm.get("notes", "")],
+            "INSERT INTO timeline (id, time, duration, title, category, item_type, owner, location, notes, submoments) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [tm.get("id") or _new_id("tm"), tm["time"], int(tm.get("duration", 30)), tm["title"], tm.get("category", "Recepción"), tm.get("itemType", "moment"), tm.get("owner", ""), tm.get("location", ""), tm.get("notes", ""), json.dumps(tm.get("submoments") or [], ensure_ascii=False)],
         ))
     for ck in payload.checklist:
         stmts.append((
@@ -316,25 +318,52 @@ def update_fixture(fixture_id: str, data: FixtureIn) -> dict[str, Any]:
 
 
 # ---------- Timeline ----------
+def _serialize_submoments(subs: list[Any]) -> str:
+    cleaned = []
+    for i, s in enumerate(subs):
+        d = s.model_dump() if hasattr(s, "model_dump") else dict(s)
+        if not d.get("id"):
+            d["id"] = _new_id(f"sm{i}")
+        cleaned.append(d)
+    return json.dumps(cleaned, ensure_ascii=False)
+
+
 @app.post("/api/timeline", dependencies=[Depends(require_auth)])
 def create_timeline(data: TimelineIn) -> dict[str, Any]:
     db.ensure_initialized()
     tid = _new_id("tm")
+    subs_json = _serialize_submoments(data.submoments)
     db.execute(
-        "INSERT INTO timeline (id, time, duration, title, category, owner, location, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [tid, data.time, data.duration, data.title.strip(), data.category, data.owner.strip(), data.location.strip(), data.notes.strip()],
+        "INSERT INTO timeline (id, time, duration, title, category, item_type, owner, location, notes, submoments) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [tid, data.time, data.duration, data.title.strip(), data.category, data.itemType, data.owner.strip(), data.location.strip(), data.notes.strip(), subs_json],
     )
-    return {"id": tid, **data.model_dump()}
+    return {"id": tid, **data.model_dump(), "submoments": json.loads(subs_json)}
+
+
+@app.put("/api/timeline/bulk", dependencies=[Depends(require_auth)])
+def bulk_update_timeline(payload: TimelineBulkIn) -> dict[str, Any]:
+    db.ensure_initialized()
+    stmts: list[tuple[str, list[Any]]] = []
+    for item in payload.items:
+        subs_json = _serialize_submoments(item.submoments)
+        stmts.append((
+            "UPDATE timeline SET time=?, duration=?, title=?, category=?, item_type=?, owner=?, location=?, notes=?, submoments=? WHERE id=?",
+            [item.time, item.duration, item.title.strip(), item.category, item.itemType, item.owner.strip(), item.location.strip(), item.notes.strip(), subs_json, item.id],
+        ))
+    if stmts:
+        db.execute_batch(stmts)
+    return {"ok": True, "updated": len(stmts)}
 
 
 @app.put("/api/timeline/{item_id}", dependencies=[Depends(require_auth)])
 def update_timeline(item_id: str, data: TimelineIn) -> dict[str, Any]:
     db.ensure_initialized()
+    subs_json = _serialize_submoments(data.submoments)
     db.execute(
-        "UPDATE timeline SET time=?, duration=?, title=?, category=?, owner=?, location=?, notes=? WHERE id=?",
-        [data.time, data.duration, data.title.strip(), data.category, data.owner.strip(), data.location.strip(), data.notes.strip(), item_id],
+        "UPDATE timeline SET time=?, duration=?, title=?, category=?, item_type=?, owner=?, location=?, notes=?, submoments=? WHERE id=?",
+        [data.time, data.duration, data.title.strip(), data.category, data.itemType, data.owner.strip(), data.location.strip(), data.notes.strip(), subs_json, item_id],
     )
-    return {"id": item_id, **data.model_dump()}
+    return {"id": item_id, **data.model_dump(), "submoments": json.loads(subs_json)}
 
 
 @app.delete("/api/timeline/{item_id}", dependencies=[Depends(require_auth)])
@@ -349,8 +378,8 @@ def load_timeline_template() -> dict[str, Any]:
     db.ensure_initialized()
     stmts = [
         (
-            "INSERT OR IGNORE INTO timeline (id, time, duration, title, category, owner, location, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            [t["id"], t["time"], t["duration"], t["title"], t["category"], t["owner"], t["location"], t["notes"]],
+            "INSERT OR IGNORE INTO timeline (id, time, duration, title, category, item_type, owner, location, notes, submoments) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [t["id"], t["time"], t["duration"], t["title"], t["category"], t.get("itemType", "moment"), t["owner"], t["location"], t["notes"], json.dumps(t.get("submoments", []), ensure_ascii=False)],
         )
         for t in seed.TIMELINE_TEMPLATE
     ]

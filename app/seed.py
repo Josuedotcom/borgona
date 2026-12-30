@@ -41,13 +41,30 @@ DEFAULT_FIXTURES = [
 ]
 
 TIMELINE_TEMPLATE = [
-    {"id": "tm_tpl_1", "time": "14:00", "duration": 90, "title": "Montaje floral, mesas y prueba de luces", "category": "Logística", "owner": "Decoración / Planner", "location": "Finca Heliconias", "notes": "Revisar velas borgoña y follaje verde oliva."},
-    {"id": "tm_tpl_2", "time": "15:30", "duration": 30, "title": "Llegada de invitados y bienvenida", "category": "Recepción", "owner": "Protocolo", "location": "Entrada principal", "notes": "Hidratación y guía de mesas."},
-    {"id": "tm_tpl_3", "time": "16:00", "duration": 45, "title": "Ceremonia", "category": "Ceremonia", "owner": "Oficiante", "location": "Arco Ceremonia", "notes": "Intercambio de votos y anillos."},
-    {"id": "tm_tpl_4", "time": "16:45", "duration": 60, "title": "Cóctel y sesión de fotos", "category": "Cóctel", "owner": "Catering / Foto", "location": "Jardín / Barra", "notes": "Fotos familiares y con padrinos."},
-    {"id": "tm_tpl_5", "time": "18:00", "duration": 90, "title": "Cena, palabras y brindis", "category": "Recepción", "owner": "Catering", "location": "Salón principal", "notes": "Servicio para 120 invitados."},
-    {"id": "tm_tpl_6", "time": "19:45", "duration": 15, "title": "Primer baile Josué & Sara", "category": "Baile", "owner": "DJ / Luces", "location": "Pista de Baile", "notes": "Iluminación cálida."},
-    {"id": "tm_tpl_7", "time": "20:00", "duration": 240, "title": "Fiesta, torta y hora loca", "category": "Baile", "owner": "DJ / Música", "location": "Pista de Baile", "notes": "Abrir mesa de dulces y torta."},
+    {"id": "tm_tpl_1", "time": "14:00", "duration": 90, "title": "Montaje floral, mesas y prueba de luces", "category": "Logística", "itemType": "moment", "owner": "Decoración / Planner", "location": "Finca Heliconias", "notes": "Revisar velas borgoña y follaje verde oliva.", "submoments": []},
+    {"id": "tm_tpl_2", "time": "15:30", "duration": 30, "title": "Llegada de invitados y bienvenida", "category": "Recepción", "itemType": "moment", "owner": "Protocolo", "location": "Entrada principal", "notes": "Hidratación y guía de mesas.", "submoments": []},
+    {
+        "id": "tm_tpl_3",
+        "time": "16:00",
+        "duration": 45,
+        "title": "Ceremonia",
+        "category": "Ceremonia",
+        "itemType": "moment",
+        "owner": "Oficiante",
+        "location": "Arco Ceremonia",
+        "notes": "Ceremonia en el jardín.",
+        "submoments": [
+            {"id": "sm_1", "title": "Entrada del novio, madres y padrinos", "duration": 10, "owner": "Protocolo", "notes": ""},
+            {"id": "sm_2", "title": "Entrada de Sara", "duration": 5, "owner": "Música", "notes": ""},
+            {"id": "sm_3", "title": "Mensaje, votos y entrega de anillos", "duration": 20, "owner": "Oficiante", "notes": ""},
+            {"id": "sm_4", "title": "Declaración y salida con pétalos", "duration": 10, "owner": "Todos", "notes": ""},
+        ],
+    },
+    {"id": "tm_tpl_4", "time": "16:45", "duration": 60, "title": "Cóctel y sesión de fotos", "category": "Cóctel", "itemType": "moment", "owner": "Catering / Foto", "location": "Jardín / Barra", "notes": "Fotos familiares y con padrinos.", "submoments": []},
+    {"id": "tm_tpl_break", "time": "17:45", "duration": 15, "title": "Descanso novios y acomodación de invitados", "category": "Descanso / Preparación", "itemType": "break", "owner": "Protocolo", "location": "Salón principal", "notes": "Retoque rápido antes de entrar a la cena.", "submoments": []},
+    {"id": "tm_tpl_5", "time": "18:00", "duration": 90, "title": "Cena, palabras y brindis", "category": "Recepción", "itemType": "moment", "owner": "Catering", "location": "Salón principal", "notes": "Servicio para 120 invitados.", "submoments": []},
+    {"id": "tm_tpl_6", "time": "19:30", "duration": 15, "title": "Primer baile Josué & Sara", "category": "Baile", "itemType": "moment", "owner": "DJ / Luces", "location": "Pista de Baile", "notes": "Iluminación cálida.", "submoments": []},
+    {"id": "tm_tpl_7", "time": "19:45", "duration": 240, "title": "Fiesta, torta y hora loca", "category": "Baile", "itemType": "moment", "owner": "DJ / Música", "location": "Pista de Baile", "notes": "Abrir mesa de dulces y torta.", "submoments": []},
 ]
 
 CHECKLIST_TEMPLATE = [
