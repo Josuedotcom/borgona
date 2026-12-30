@@ -157,12 +157,14 @@
   }
 
   async function loadState(quiet = false) {
+    const prevY = window.scrollY;
     state = await api('/api/state');
     if (!selectedTableId || !state.tables.find(t => t.id === selectedTableId)) {
       selectedTableId = state.tables[0]?.id || null;
     }
     showApp();
     renderAll();
+    if (prevY > 0) requestAnimationFrame(() => window.scrollTo(0, prevY));
     if (!quiet) toast('Sincronizado con la base de datos');
   }
 
@@ -306,15 +308,15 @@
     dbBadge.className = `badge ${mode === 'turso' ? 'badge-success' : mode === 'sqlite-ephemeral' ? 'badge-warning' : 'badge-olive'}`;
 
     document.getElementById('ephemeral-banner').classList.toggle('hidden', !state.meta?.ephemeralWarning);
-    document.getElementById('btn-logout').classList.toggle('hidden', !state.meta?.authEnabled);
   }
 
   function switchTab(tab) {
     activeTab = tab;
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('.tab-btn, .mnav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     ['overview', 'guests', 'seating', 'venue3d', 'schedule', 'calendar', 'budget'].forEach(t => {
       document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
     });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     renderCurrent();
   }
 
@@ -532,8 +534,15 @@
     });
 
     document.getElementById('guests-empty').classList.toggle('hidden', list.length > 0);
+    const seatSelectHtml = (g) => {
+      if (g.rsvp === 'declinado') return '<span style="font-size:12px;color:var(--ink-muted);">N/A</span>';
+      return `<select class="seat-mini-select" data-quick-seat="${g.id}" aria-label="Asignar mesa">
+        <option value="">Sin mesa</option>
+        ${state.tables.map(t => `<option value="${t.id}" ${g.tableId === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
+      </select>`;
+    };
+
     document.getElementById('guests-tbody').innerHTML = list.map(g => {
-      const t = state.tables.find(x => x.id === g.tableId);
       const sub = [g.city, g.phone, g.notes].filter(Boolean).join(' · ');
       const rel = [g.group, g.relation].filter(Boolean).join(' · ');
       return `<tr>
@@ -546,12 +555,37 @@
         <td style="font-size:12.5px;">${esc(g.origin || '—')}</td>
         <td style="font-size:12.5px;color:var(--ink-muted);">${esc(rel)}</td>
         <td><button type="button" style="border:none;background:none;padding:0;cursor:pointer;" data-cycle-rsvp="${g.id}" title="Clic para cambiar estado">${rsvpBadge(g.rsvp)}</button></td>
-        <td style="font-size:12.5px;">${t ? `<button class="btn-link" data-jump-table="${t.id}" type="button">${esc(t.name)}</button>` : (g.rsvp === 'declinado' ? 'N/A' : '<span class="badge badge-warning">Sin mesa</span>')}</td>
+        <td>${seatSelectHtml(g)}</td>
         <td class="actions">
           <button class="btn btn-secondary btn-sm" data-edit-guest="${g.id}" type="button">Editar</button>
           <button class="btn btn-danger btn-sm" data-del-guest="${g.id}" type="button">Borrar</button>
         </td>
       </tr>`;
+    }).join('');
+
+    document.getElementById('guests-mobile-cards').innerHTML = list.map(g => {
+      const sub = [g.city, g.relation, g.notes].filter(Boolean).join(' · ');
+      return `<div class="guest-card">
+        <div class="guest-card-top">
+          <div style="min-width:0;">
+            <div style="font-weight:700;font-size:13.5px;">${esc(g.name)}</div>
+            ${sub ? `<div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">${esc(sub)}</div>` : ''}
+          </div>
+          <span class="badge badge-neutral tabular">${g.partySize} p.</span>
+        </div>
+        <div class="guest-card-meta">
+          <button type="button" style="border:none;background:none;padding:0;cursor:pointer;" data-cycle-phase="${g.id}">${phaseBadge(g.phase)}</button>
+          <button type="button" style="border:none;background:none;padding:0;cursor:pointer;" data-cycle-rsvp="${g.id}">${rsvpBadge(g.rsvp)}</button>
+          ${g.origin ? `<span class="badge badge-neutral">${esc(g.origin)}</span>` : ''}
+        </div>
+        <div class="guest-card-actions">
+          ${seatSelectHtml(g)}
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-secondary btn-sm" data-edit-guest="${g.id}" type="button">Editar</button>
+            <button class="btn btn-danger btn-sm" data-del-guest="${g.id}" type="button">Borrar</button>
+          </div>
+        </div>
+      </div>`;
     }).join('');
   }
 
@@ -671,6 +705,10 @@
       <span class="badge badge-burgundy tabular">${gt.assigned} / ${gt.capacity} sillas ocupadas</span>
       <span class="badge badge-warning tabular">${gt.active - gt.assigned} sin mesa</span>
     `;
+    const mSel = document.getElementById('mobile-table-select');
+    if (mSel) {
+      mSel.innerHTML = state.tables.map(t => `<option value="${t.id}" ${t.id === selectedTableId ? 'selected' : ''}>${esc(t.name)} (${tableOccupied(t.id)}/${t.capacity})</option>`).join('');
+    }
     renderFloorplan();
     renderTableInspector();
     renderUnassigned();
@@ -1283,8 +1321,17 @@
 
     if (isTl) {
       const sorted = sortedTimeline();
+      const firstStart = sorted.length ? fmtTime12(sorted[0].time) : '—';
+      const lastItem = sorted[sorted.length - 1];
+      const lastEnd = lastItem ? fmtTime12(fromMinutes(toMinutes(lastItem.time) + (Number(lastItem.duration) || 30))) : '—';
+      const breakCount = sorted.filter(x => x.itemType === 'break' || x.category === 'Descanso / Preparación').length;
+      const summaryBar = sorted.length ? `<div class="tl-summary-bar">
+        <span><strong>Horario total:</strong> <span class="tabular">${esc(firstStart)} → ${esc(lastEnd)}</span></span>
+        <span class="tabular" style="color:var(--ink-muted);">${sorted.length - breakCount} momentos · ${breakCount} descanso(s)</span>
+      </div>` : '';
+
       tl.innerHTML = sorted.length
-        ? `<div class="list-divide">${sorted.map((i, idx) => {
+        ? `${summaryBar}<div class="tl-track">${sorted.map((i, idx) => {
             const startMin = toMinutes(i.time);
             const endTime = fromMinutes(startMin + (Number(i.duration) || 30));
             const isBreak = i.itemType === 'break' || i.category === 'Descanso / Preparación';
@@ -1292,7 +1339,7 @@
             let subCursor = startMin;
             const subsHtml = subs.length
               ? `<div class="submoments-list">
-                  ${subs.map(sm => {
+                  ${subs.map((sm, smIdx) => {
                     const smStart = fromMinutes(subCursor);
                     const smDur = Number(sm.duration) || 10;
                     const smEnd = fromMinutes(subCursor + smDur);
@@ -1305,6 +1352,8 @@
                           <span style="color:var(--ink-muted);font-size:12px;"> · ${smDur} min${sm.owner ? ' · ' + esc(sm.owner) : ''}</span>
                         </div>
                         <div style="display:flex;gap:4px;">
+                          <button class="btn btn-secondary btn-sm" data-move-sub="${i.id}:${sm.id}:-1" ${smIdx === 0 ? 'disabled' : ''} type="button" title="Subir">↑</button>
+                          <button class="btn btn-secondary btn-sm" data-move-sub="${i.id}:${sm.id}:1" ${smIdx === subs.length - 1 ? 'disabled' : ''} type="button" title="Bajar">↓</button>
                           <button class="btn btn-secondary btn-sm" data-edit-sub="${i.id}:${sm.id}" type="button">Editar</button>
                           <button class="btn btn-danger btn-sm" data-del-sub="${i.id}:${sm.id}" type="button">×</button>
                         </div>
@@ -1316,6 +1365,7 @@
             const gapNext = idx < sorted.length - 1 ? toMinutes(sorted[idx + 1].time) - (startMin + (Number(i.duration) || 30)) : 0;
             return `
               <div class="tl-row ${isBreak ? 'tl-row-break' : ''}">
+                <span class="tl-node" aria-hidden="true"></span>
                 <div class="tl-time">
                   <div class="tl-hour tabular">${esc(fmtTime12(i.time))}</div>
                   <div class="tl-end tabular">hasta ${esc(fmtTime12(endTime))}</div>
@@ -1415,6 +1465,7 @@
             <select name="m12" class="field tabular">${minOpts}</select>
             <select name="ampm" class="field"><option value="AM" ${t12.ampm === 'AM' ? 'selected' : ''}>a. m.</option><option value="PM" ${t12.ampm === 'PM' ? 'selected' : ''}>p. m.</option></select>
           </div>
+          <div id="tl-live-end" class="tabular" style="font-size:12px;color:var(--burgundy);font-weight:600;margin-top:5px;"></div>
         </div>
         <div><label class="field-label">Actividad *</label><input name="title" required class="field" value="${esc(it?.title || (isBreak ? 'Descanso y preparación' : ''))}" placeholder="Ej. Ceremonia o Retoque novios" /></div>
         <div class="form-grid-2">
@@ -1432,6 +1483,20 @@
     `, body => {
       const typeSel = body.querySelector('select[name="itemType"]');
       const catSel = body.querySelector('select[name="category"]');
+      const liveEnd = body.querySelector('#tl-live-end');
+      const updateLiveEnd = () => {
+        const st = joinTime12(
+          body.querySelector('select[name="h12"]').value,
+          body.querySelector('select[name="m12"]').value,
+          body.querySelector('select[name="ampm"]').value
+        );
+        const dur = Math.max(1, parseInt(body.querySelector('input[name="duration"]').value, 10) || 30);
+        const end = fromMinutes(toMinutes(st) + dur);
+        liveEnd.textContent = `Horario: ${fmtTime12(st)} → ${fmtTime12(end)}`;
+      };
+      updateLiveEnd();
+      ['h12', 'm12', 'ampm'].forEach(n => body.querySelector(`select[name="${n}"]`).addEventListener('change', updateLiveEnd));
+      body.querySelector('input[name="duration"]').addEventListener('input', updateLiveEnd);
       typeSel.addEventListener('change', () => {
         if (typeSel.value === 'break') catSel.value = 'Descanso / Preparación';
       });
@@ -1641,12 +1706,16 @@
     document.getElementById('expenses-tbody').innerHTML = expList.map(e => {
       const st = expenseStats(e.id);
       const applies = e.perGuest !== false;
+      const pct = st.cost > 0 ? Math.min(100, Math.round((st.paid / st.cost) * 100)) : 0;
       return `<tr>
         <td><div style="font-weight:600;">${esc(e.vendor)}</div><div style="font-size:12px;color:var(--ink-muted);">${esc(e.concept)}</div></td>
         <td style="font-size:12.5px;color:var(--ink-muted);">${esc(e.category)}</td>
         <td class="num" style="color:var(--ink-muted);">${esc(fmtMoney(e.estimated))}</td>
         <td class="num" style="font-weight:600;">${esc(fmtMoney(st.cost))}</td>
-        <td class="num" style="color:var(--success);font-weight:600;">${esc(fmtMoney(st.paid))}</td>
+        <td class="num" style="color:var(--success);font-weight:600;">
+          <div>${esc(fmtMoney(st.paid))}</div>
+          <div class="mini-progress" title="${pct}% pagado"><div class="mini-progress-fill" style="width:${pct}%"></div></div>
+        </td>
         <td class="num">${esc(fmtMoney(st.balance))}</td>
         <td><button type="button" style="border:none;background:none;padding:0;cursor:pointer;" data-toggle-per-guest="${e.id}" title="Clic para incluir o excluir del costo por invitado">${applies ? '<span class="badge badge-olive">Aplica</span>' : '<span class="badge badge-neutral">Individual</span>'}</button></td>
         <td>${budgetBadge(st.status)}</td>
@@ -1851,13 +1920,25 @@
     }
   });
 
-  document.getElementById('btn-logout').onclick = async () => {
-    await api('/api/auth/logout', { method: 'POST' });
-    showLock();
-  };
+  function openOptionsModal() {
+    openModal('Opciones de la boda', `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button id="opt-settings" class="btn btn-secondary" type="button" style="justify-content:flex-start;padding:11px 14px;">Ajustes de la boda (fecha, lugar, presupuesto, salón)</button>
+        <button id="opt-export" class="btn btn-secondary" type="button" style="justify-content:flex-start;padding:11px 14px;">Descargar respaldo JSON</button>
+        <button id="opt-import" class="btn btn-secondary" type="button" style="justify-content:flex-start;padding:11px 14px;">Importar respaldo JSON</button>
+        ${state.meta?.authEnabled ? `<button id="opt-logout" class="btn btn-danger" type="button" style="justify-content:flex-start;padding:11px 14px;margin-top:4px;">Cerrar sesión (bloquear con PIN)</button>` : ''}
+      </div>
+    `, body => {
+      body.querySelector('#opt-settings').onclick = () => { closeModal(); openSettingsModal(); };
+      body.querySelector('#opt-export').onclick = () => { closeModal(); window.location.href = '/api/export'; };
+      body.querySelector('#opt-import').onclick = () => { closeModal(); document.getElementById('input-import-json').click(); };
+      const lo = body.querySelector('#opt-logout');
+      if (lo) lo.onclick = async () => { closeModal(); await api('/api/auth/logout', { method: 'POST' }); showLock(); };
+    });
+  }
+
   document.getElementById('btn-refresh').onclick = () => loadState(false);
-  document.getElementById('btn-settings').onclick = openSettingsModal;
-  document.getElementById('btn-export-json').onclick = () => { window.location.href = '/api/export'; };
+  document.getElementById('btn-options').onclick = openOptionsModal;
   document.getElementById('btn-export-banner').onclick = () => { window.location.href = '/api/export'; };
 
   document.getElementById('input-import-json').addEventListener('change', async e => {
@@ -1870,7 +1951,40 @@
     e.target.value = '';
   });
 
-  document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+  document.querySelectorAll('.tab-btn, .mnav-btn').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+  document.getElementById('btn-toggle-guest-filters').onclick = () => {
+    document.getElementById('guest-advanced-filters').classList.toggle('mobile-collapsed');
+  };
+  document.querySelectorAll('[data-qchip]').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('[data-qchip]').forEach(x => x.classList.toggle('active', x === btn));
+      document.getElementById('guest-filter-phase').value = 'all';
+      document.getElementById('guest-filter-origin').value = 'all';
+      document.getElementById('guest-filter-seat').value = 'all';
+      const val = btn.dataset.qchip;
+      if (val.startsWith('phase:')) document.getElementById('guest-filter-phase').value = val.split(':')[1];
+      else if (val.startsWith('origin:')) document.getElementById('guest-filter-origin').value = val.split(':')[1];
+      else if (val.startsWith('seat:')) document.getElementById('guest-filter-seat').value = val.split(':')[1];
+      renderGuests();
+    };
+  });
+  document.getElementById('mobile-table-select').onchange = e => {
+    selectedTableId = e.target.value;
+    renderFloorplan();
+    renderTableInspector();
+  };
+  document.getElementById('btn-mobile-jump-inspector').onclick = () => {
+    document.getElementById('seating-inspector-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  document.getElementById('btn-expand-3d').onclick = () => {
+    const g = document.getElementById('grid-3d');
+    const exp = g.classList.toggle('expanded');
+    document.getElementById('btn-expand-3d').classList.toggle('active', exp);
+    document.getElementById('btn-expand-3d').textContent = exp ? 'Vista normal' : 'Ampliar vista';
+    resize3D();
+    draw3D();
+  };
+
   document.getElementById('btn-add-guest').onclick = () => openGuestModal(null);
   document.getElementById('btn-add-table').onclick = () => openTableModal(null);
   document.getElementById('btn-add-expense').onclick = () => openExpenseModal(null);
@@ -2012,6 +2126,33 @@
       return loadState(true);
     }
     if (b.dataset.addSub) return openSubmomentModal(b.dataset.addSub, null);
+    if (b.dataset.moveSub) {
+      const [pid, sid, dirStr] = b.dataset.moveSub.split(':');
+      const dir = parseInt(dirStr, 10);
+      const parent = state.timeline.find(x => x.id === pid);
+      if (!parent) return;
+      const subs = [...(parent.submoments || [])];
+      const idx = subs.findIndex(s => s.id === sid);
+      const target = idx + dir;
+      if (idx < 0 || target < 0 || target >= subs.length) return;
+      [subs[idx], subs[target]] = [subs[target], subs[idx]];
+      await api(`/api/timeline/${parent.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          time: parent.time,
+          duration: parent.duration,
+          title: parent.title,
+          category: parent.category,
+          itemType: parent.itemType || 'moment',
+          owner: parent.owner || '',
+          location: parent.location || '',
+          notes: parent.notes || '',
+          submoments: subs
+        })
+      });
+      await loadState(true);
+      return;
+    }
     if (b.dataset.editSub) {
       const [pid, sid] = b.dataset.editSub.split(':');
       return openSubmomentModal(pid, sid);
@@ -2064,6 +2205,16 @@
   });
 
   document.addEventListener('change', async e => {
+    const seatSel = e.target.closest('select[data-quick-seat]');
+    if (seatSel) {
+      const g = state.guests.find(x => x.id === seatSel.dataset.quickSeat);
+      if (!g) return;
+      const tableId = seatSel.value || null;
+      await api(`/api/guests/${g.id}`, { method: 'PUT', body: JSON.stringify({ ...g, tableId }) });
+      await loadState(true);
+      toast(tableId ? 'Mesa asignada' : 'Mesa quitada');
+      return;
+    }
     const cb = e.target.closest('input[data-toggle-ck]'); if (!cb) return;
     const t = state.checklist.find(x => x.id === cb.dataset.toggleCk); if (!t) return;
     await api(`/api/checklist/${t.id}`, { method: 'PUT', body: JSON.stringify({ ...t, done: cb.checked }) });

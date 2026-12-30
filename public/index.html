@@ -49,24 +49,19 @@
         </div>
         <div class="topbar-actions">
           <button id="btn-refresh" class="btn btn-secondary" type="button" title="Recargar datos desde la base de datos">Sincronizar</button>
-          <button id="btn-settings" class="btn btn-secondary" type="button">Ajustes</button>
-          <button id="btn-export-json" class="btn btn-secondary" type="button">Respaldo JSON</button>
-          <label class="btn btn-secondary" style="cursor:pointer;">
-            Importar
-            <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
-          </label>
-          <button id="btn-logout" class="btn btn-danger hidden" type="button">Salir</button>
+          <button id="btn-options" class="btn btn-secondary" type="button" title="Ajustes, respaldo e importar">⚙ Opciones</button>
+          <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
         </div>
       </div>
 
       <nav class="tabs" aria-label="Secciones del organizador">
-        <button class="tab-btn active" data-tab="overview" type="button">Resumen</button>
-        <button class="tab-btn" data-tab="guests" type="button">Invitados</button>
-        <button class="tab-btn" data-tab="seating" type="button">Mesas y Asientos</button>
-        <button class="tab-btn" data-tab="venue3d" type="button">Simulación 3D</button>
-        <button class="tab-btn" data-tab="schedule" type="button">Cronogramas</button>
-        <button class="tab-btn" data-tab="calendar" type="button">Calendario</button>
-        <button class="tab-btn" data-tab="budget" type="button">Presupuesto y Pagos</button>
+        <button class="tab-btn active" data-tab="overview" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Resumen</button>
+        <button class="tab-btn" data-tab="guests" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Invitados</button>
+        <button class="tab-btn" data-tab="seating" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>Mesas y Asientos</button>
+        <button class="tab-btn" data-tab="venue3d" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>Simulación 3D</button>
+        <button class="tab-btn" data-tab="schedule" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Cronogramas</button>
+        <button class="tab-btn" data-tab="calendar" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Calendario</button>
+        <button class="tab-btn" data-tab="budget" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Presupuesto y Pagos</button>
       </nav>
     </header>
 
@@ -155,8 +150,19 @@
         </div>
 
         <div class="card">
-          <div class="filter-row">
-            <input id="guest-search" type="search" class="field" placeholder="Buscar por nombre, ciudad, relación o notas..." />
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
+            <input id="guest-search" type="search" class="field" style="flex:1;min-width:200px;" placeholder="Buscar por nombre, ciudad, relación o notas..." />
+            <button id="btn-toggle-guest-filters" class="btn btn-secondary btn-toggle-filters" type="button">Filtros</button>
+          </div>
+          <div id="guest-quick-chips" class="quick-chips">
+            <button class="chip-btn active" data-qchip="all" type="button">Todos</button>
+            <button class="chip-btn" data-qchip="phase:120" type="button">Fase 120</button>
+            <button class="chip-btn" data-qchip="phase:150" type="button">Fase 150</button>
+            <button class="chip-btn" data-qchip="origin:JOSUE" type="button">Josué</button>
+            <button class="chip-btn" data-qchip="origin:SARA" type="button">Sara</button>
+            <button class="chip-btn" data-qchip="seat:unassigned" type="button">Sin mesa</button>
+          </div>
+          <div id="guest-advanced-filters" class="filter-row mobile-collapsed" style="grid-template-columns:repeat(5,minmax(105px,1fr));">
             <select id="guest-filter-phase" class="field">
               <option value="all">Todas las fases</option>
               <option value="120">Fase 120</option>
@@ -193,7 +199,7 @@
 
           <div id="guest-diet-summary" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
 
-          <div class="table-wrap">
+          <div class="table-wrap guest-table-desktop">
             <table class="data-table">
               <thead>
                 <tr>
@@ -210,9 +216,10 @@
               <tbody id="guests-tbody"></tbody>
             </table>
           </div>
+          <div id="guests-mobile-cards" class="guest-cards-mobile"></div>
           <div id="guests-empty" class="empty-box hidden">
-            <strong>Tu lista de invitados está lista para empezar</strong>
-            Agrega familiares, parejas o amigos para llevar el conteo hacia la meta de 120 invitados y asignarlos a las mesas.
+            <strong>Sin invitados que coincidan con el filtro</strong>
+            Ajusta los filtros o agrega un nuevo invitado.
           </div>
         </div>
       </section>
@@ -231,9 +238,16 @@
 
         <div class="grid-seating">
           <div class="card card-tight">
+            <div class="mobile-seating-bar">
+              <select id="mobile-table-select" class="field" style="flex:1;"></select>
+              <button id="btn-mobile-jump-inspector" class="btn btn-olive btn-sm" type="button">Asignar</button>
+            </div>
             <div class="card-header" style="margin-bottom:8px;">
               <span style="font-size:12.5px;color:var(--ink-muted);">Arrastra las mesas para acomodar Finca Heliconias. Clic para asignar invitados.</span>
-              <span id="room-dims-label" class="badge badge-olive tabular">26m × 18m</span>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <span id="room-dims-label" class="badge badge-olive tabular">26m × 18m</span>
+                <button class="btn btn-secondary btn-sm" data-goto="venue3d" type="button">Ver en 3D</button>
+              </div>
             </div>
             <div class="floorplan-wrap">
               <svg id="floorplan-svg" viewBox="0 0 1040 720"></svg>
@@ -245,7 +259,7 @@
             </div>
           </div>
 
-          <div class="card card-tight" style="display:flex;flex-direction:column;gap:14px;">
+          <div id="seating-inspector-card" class="card card-tight" style="display:flex;flex-direction:column;gap:14px;">
             <div id="table-inspector"></div>
             <div style="border-top:1px solid var(--border-soft);padding-top:12px;">
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
@@ -271,10 +285,11 @@
             <button class="pill-btn" data-cam="entrance" type="button">Entrada</button>
             <button class="pill-btn" data-cam="sweetheart" type="button">Novios</button>
             <button class="pill-btn" data-cam="dance" type="button">Pista</button>
+            <button id="btn-expand-3d" class="pill-btn" type="button">Ampliar vista</button>
           </div>
         </div>
 
-        <div class="grid-3d">
+        <div id="grid-3d" class="grid-3d">
           <div class="card card-tight">
             <div class="canvas-frame">
               <canvas id="venue-3d-canvas"></canvas>
@@ -283,7 +298,13 @@
                 <span id="venue-3d-stats" class="hud-chip tabular"></span>
               </div>
             </div>
-            <div id="venue-3d-selected" style="font-size:12.5px;color:var(--ink-muted);margin-top:8px;min-height:18px;"></div>
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;">
+              <div id="venue-3d-selected" style="font-size:12.5px;color:var(--ink-muted);min-height:18px;"></div>
+              <div class="legend-row" style="margin-top:0;">
+                <span><span class="dot" style="background:#4f8545"></span>Confirmado</span>
+                <span><span class="dot" style="background:#cf9b3b"></span>Pendiente</span>
+              </div>
+            </div>
           </div>
 
           <div class="card card-tight">
@@ -462,6 +483,17 @@
       </section>
     </main>
   </div>
+
+  <!-- Fixed Mobile Bottom Navigation -->
+  <nav class="mobile-nav" aria-label="Navegación móvil">
+    <button class="mnav-btn active" data-tab="overview" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Inicio</span></button>
+    <button class="mnav-btn" data-tab="guests" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>Invitados</span></button>
+    <button class="mnav-btn" data-tab="seating" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg><span>Mesas</span></button>
+    <button class="mnav-btn" data-tab="venue3d" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg><span>3D</span></button>
+    <button class="mnav-btn" data-tab="schedule" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Agenda</span></button>
+    <button class="mnav-btn" data-tab="calendar" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/></svg><span>Cal.</span></button>
+    <button class="mnav-btn" data-tab="budget" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Gastos</span></button>
+  </nav>
 
   <!-- Modal -->
   <div id="modal-root" class="modal-backdrop hidden">
